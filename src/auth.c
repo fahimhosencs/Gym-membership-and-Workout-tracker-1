@@ -152,6 +152,7 @@ bool verifyAdminPassword(const char *inputPassword) {
     char stored[PASSWORD_RECORD_SIZE] = {0};
     size_t bytesRead;
     int extraByte;
+    bool readError;
     bool closeOk;
 
     if (!inputPassword || inputPassword[0] == '\0') return false;
@@ -160,11 +161,15 @@ bool verifyAdminPassword(const char *inputPassword) {
 
     bytesRead = fread(stored, 1, sizeof(stored) - 1, fp);
     extraByte = fgetc(fp);
+    readError = ferror(fp) != 0;
     closeOk = fclose(fp) == 0;
-    if (!closeOk || ferror(fp) || extraByte != EOF || bytesRead == 0) return false;
+    if (!closeOk || readError || extraByte != EOF || bytesRead == 0) return false;
     stored[bytesRead] = '\0';
 
     if (strncmp(stored, "PBKDF2_SHA256$", 14) == 0) {
+        if (bytesRead > 0 && stored[bytesRead - 1] == '\n') {
+            stored[bytesRead - 1] = '\0';
+        }
         unsigned int iterations = 0;
         char saltHex[ PASSWORD_SALT_BYTES * 2 + 1 ] = {0};
         char hashHex[ PASSWORD_HASH_BYTES * 2 + 1 ] = {0};
