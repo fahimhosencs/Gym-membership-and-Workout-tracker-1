@@ -187,6 +187,8 @@ The application includes four membership plans:
 - Store a separate payment transaction history, including initial fees, renewals, and manual payments. The in-memory ledger supports up to 5,000 payment records; when full, new payments are rejected safely rather than overwriting history.
 - Use versioned binary data headers while retaining compatibility with the previous file format.
 - Create a single atomic backup archive at `data/database_backup.dat`. It contains members, workouts, and payments together, so a failed backup does not publish a mixture of old and new backup files.
+- Restore a backup from the CLI Admin Dashboard or the Windows GUI. The archive is size-checked and every record and cross-reference is validated before live files are changed. The three-file restore uses the recovery journal so interrupted replacement can be rolled back on next startup.
+- Restore replaces the current members, workouts, and payment ledger with the archived snapshot. Make a fresh backup first if current data must be retained.
 
 ## Notes
 
