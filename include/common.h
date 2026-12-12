@@ -9,7 +9,7 @@
 
 #define MAX_MEMBERS 500
 #define MAX_WORKOUTS 2000
-#define MAX_PAYMENTS 2000
+#define MAX_PAYMENTS 5000 /* In-memory ledger capacity; see payment history documentation. */
 #define MAX_NAME_LEN 64
 #define MAX_PHONE_LEN 20
 #define MAX_ADDR_LEN 100
