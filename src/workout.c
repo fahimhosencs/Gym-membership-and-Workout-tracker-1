@@ -122,10 +122,12 @@ void viewWorkoutHistoryUI(const GymSystem *sys, int memberId) {
     printf(" 2. Filter by Specific Date\n");
     printf(" 3. Filter by Exercise Name\n");
     printf(" 4. Back to Menu\n");
+    printNavigationOptions();
     printf("--------------------------------------------------\n");
 
-    int filterOpt = getMenuChoice("Select Option (1-4) — B to go back: ", 1, 4);
+    int filterOpt = getMenuChoice("Select Option (1-4, 0 or 9): ", 1, 4);
     if (filterOpt == -1) return;
+    if (filterOpt == -2) { navigationRequest = 2; return; }
     if (filterOpt == 4) return;
 
     Date filterDate = {0};
