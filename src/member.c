@@ -114,7 +114,13 @@ void addMemberUI(GymSystem *sys) {
     sys->memberCount++;
     sys->nextMemberId++;
 
-    saveMembers(sys);
+    if (!saveMembers(sys)) {
+        sys->memberCount--;
+        sys->nextMemberId--;
+        printf("\n[-] Could not save the new member. Registration was cancelled.\n");
+        pauseScreen();
+        return;
+    }
 
     printf("\n[+] Member registered successfully!\n");
     displayMemberCard(&newMember);
@@ -253,6 +259,7 @@ void updateMemberUI(GymSystem *sys) {
     int opt = getIntInput("Choice (1-6): ", 1, 6);
     if (opt == 6) return;
 
+    Member previousMember = *m;
     if (opt == 1 || opt == 5) {
         getStringInput("New Name: ", m->name, sizeof(m->name), false);
     }
@@ -266,7 +273,12 @@ void updateMemberUI(GymSystem *sys) {
         getStringInput("New Address: ", m->address, sizeof(m->address), false);
     }
 
-    saveMembers(sys);
+    if (!saveMembers(sys)) {
+        *m = previousMember;
+        printf("\n[-] Could not save member changes. Previous details were restored.\n");
+        pauseScreen();
+        return;
+    }
     printf("\n[+] Member updated successfully!\n");
     displayMemberCard(m);
     pauseScreen();
@@ -295,8 +307,12 @@ void deleteMemberUI(GymSystem *sys) {
     int confirm = getIntInput("Choice (1-2): ", 1, 2);
     if (confirm == 1) {
         m->isActive = 0;
-        saveMembers(sys);
-        printf("\n[+] Member ID %d has been removed.\n", id);
+        if (!saveMembers(sys)) {
+            m->isActive = 1;
+            printf("\n[-] Could not save deletion. Member record remains active.\n");
+        } else {
+            printf("\n[+] Member ID %d has been removed.\n", id);
+        }
     } else {
         printf("\n[*] Deletion cancelled.\n");
     }
