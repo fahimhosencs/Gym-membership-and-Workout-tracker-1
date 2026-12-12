@@ -167,7 +167,7 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
 
                 char *ageEnd = NULL;
                 long parsedAge = strtol(ageStr, &ageEnd, 10);
-                if (ageStr[0] == '\\0' || ageEnd == ageStr || *ageEnd != '\\0' ||
+                if (ageStr[0] == '\0' || ageEnd == ageStr || *ageEnd != '\0' ||
                     parsedAge < 12 || parsedAge > 100) {
                     MessageBox(hDlg, "Age must be a whole number between 12 and 100.", "Validation Error", MB_OK | MB_ICONWARNING);
                     return TRUE;
