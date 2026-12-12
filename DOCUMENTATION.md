@@ -29,7 +29,8 @@ The **Gym Membership and Workout Tracker** is an course-project application with
 2. **Deterministic Expiry Calculations:** Leap-year compliant date mathematics that project accurate expiry dates across Monthly, Quarterly, Half-Yearly, and Yearly terms.
 3. **Comprehensive Workout & PR Logging:** Detailed workout sets, reps, load, and duration logging, paired with automatic Personal Best analysis.
 4. **Binary Data Persistence:** High-speed `fread` / `fwrite` serialization storing records reliably across application restarts.
-5. **Payment Ledger and Reporting:** Individual payment transactions are stored separately and used for revenue totals.\n6. **Text-Based Reporting:** Printable summary dossiers can be exported to plain text.
+5. **Payment Ledger and Reporting:** Individual payment transactions are stored separately and used for revenue totals.
+6. **Text-Based Reporting:** Printable summary dossiers can be exported to plain text.
 
 ---
 
@@ -118,7 +119,11 @@ typedef struct {
 } WorkoutLog;
 ```
 
-### 3.5 Payment Transaction Entity\n\nPayment transactions are stored separately in payments.dat so each renewal and manual payment can be retained without changing the legacy Member record layout. Each record stores a payment ID, member ID, amount, date, plan, and note.\n\n### 3.6 Global System Context
+### 3.5 Payment Transaction Entity
+
+Payment transactions are stored separately in payments.dat so each renewal and manual payment can be retained without changing the legacy Member record layout. Each record stores a payment ID, member ID, amount, date, plan, and note.
+
+### 3.6 Global System Context
 ```c
 typedef struct {
     Member members[500];         /* Member collection (capacity: 500) */
@@ -127,6 +132,9 @@ typedef struct {
     int workoutCount;            /* Current workout log count */
     int nextMemberId;            /* Auto-increment counter for members */
     int nextWorkoutId;           /* Auto-increment counter for workouts */
+    PaymentRecord payments[2000]; /* Payment transaction ledger */
+    int paymentCount;
+    int nextPaymentId;
 } GymSystem;
 ```
 
@@ -172,7 +180,8 @@ typedef struct {
 
 ### 5.1 Leap Year & Days-In-Month Calculation
 The Gregorian calendar leap year rule is enforced:
-$$\text{isLeapYear}(Y) = (Y \pmod{400} == 0) \lor ((Y \pmod{4} == 0) \land (Y \pmod{100} \neq 0))$$
+$$\text{isLeapYear}(Y) = (Y \pmod{400} == 0) \lor ((Y \pmod{4} == 0) \land (Y \pmod{100} 
+eq 0))$$
 
 ```c
 int getDaysInMonth(int month, int year) {
@@ -198,15 +207,15 @@ $$\text{DayNumber} = 365 y' + \lfloor y' / 4 \rfloor - \lfloor y' / 100 \rfloor 
 
 ## 6. Persistence & File Safety
 
-1. **Atomic Header-First Storage:**
-   Binary files (`data/members.dat`, `data/workouts.dat`) store count metadata prior to the payload array:
+1. **Validated Atomic Storage:**
+   Member, workout, and payment files store count metadata before record arrays. Updates are written to temporary files and replace the prior file only after a successful write and flush. Loaders reject invalid counts, incomplete records, and trailing data.
    ```c
    fwrite(&sys->memberCount, sizeof(int), 1, fp);
    fwrite(&sys->nextMemberId, sizeof(int), 1, fp);
    fwrite(sys->members, sizeof(Member), sys->memberCount, fp);
    ```
 2. **Automated Backup Engine (`createDataBackup`):**
-   Copies current binary databases to `data/members_backup.dat` and `data/workouts_backup.dat`, allowing immediate restoration if file corruption occurs.
+   Copies member, workout, and payment ledgers to their matching backup files using temporary files before replacement.
 3. **Input Sanitization:**
    Replaces unsafe `scanf("%s")` constructs with `fgets()` combined with length validation, whitespace trimming, and numeric validation (`strtol` / `strtod`).
 
@@ -214,20 +223,16 @@ $$\text{DayNumber} = 365 y' + \lfloor y' / 4 \rfloor - \lfloor y' / 100 \rfloor 
 
 ## 7. Compilation & Verification Instructions
 
-### Direct Command Line
-```cmd
-gcc -Wall -Wextra -std=c99 -Iinclude src\*.c -o bin\gym_tracker.exe
-bin\gym_tracker.exe
-```
+### Windows
+Install MinGW-w64 GCC, then run `build.bat` from the project root. It builds the console and Win32 GUI applications and links the Windows BCrypt library.
 
-### Automated Script (Windows)
-Run `build.bat` from project root.
-
-### Using Make
+### POSIX CLI (Linux/macOS)
+Install GCC, Make, and the OpenSSL development package, then run:
 ```bash
-make
-make run
+make clean all
+make run-cli
 ```
+The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 
 ---
 
@@ -237,10 +242,10 @@ make run
 |---|---|---|---|---|
 | TC-01 | First-run admin setup | Create and confirm a password of at least 12 characters | PBKDF2 hash saved; login accepts the password | NOT RUN |
 | TC-02 | Admin Auth Failure | `wrongpass` | Access denied, attempt count decrements | NOT RUN |
-| TC-03 | Member Registration | John Doe, 25, Male, Plan: Yearly | Member ID 1001 created, expiry set to +12 months | PASS |
-| TC-04 | Leap Year Handling | Join: 2024-02-28, Plan: 1 Month | Expiry: 2024-03-28 | PASS |
-| TC-05 | Expiry Status Alert | Expiry in 4 days | Marked as "Expiring Soon" | PASS |
-| TC-06 | Workout Logging | Member 1001, Bench Press, 4x10, 80kg | Workout record saved under ID 5001 | PASS |
-| TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | PASS |
-| TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | PASS |
-| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | PASS |
+| TC-03 | Member Registration | John Doe, 25, Male, Plan: Yearly | Member ID 1001 created, expiry set to +12 months | NOT RUN |
+| TC-04 | Leap Year Handling | Join: 2024-02-28, Plan: 1 Month | Expiry: 2024-03-28 | NOT RUN |
+| TC-05 | Expiry Status Alert | Expiry in 4 days | Marked as "Expiring Soon" | NOT RUN |
+| TC-06 | Workout Logging | Member 1001, Bench Press, 4x10, 80kg | Workout record saved under ID 5001 | NOT RUN |
+| TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | NOT RUN |
+| TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | NOT RUN |
+| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | NOT RUN |
