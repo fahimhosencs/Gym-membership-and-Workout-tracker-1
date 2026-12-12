@@ -21,7 +21,6 @@ void viewOverallStatisticsUI(const GymSystem *sys) {
     for (int i = 0; i < sys->memberCount; i++) {
         if (!sys->members[i].isActive) continue;
         totalMembers++;
-        totalRevenue += sys->members[i].lastPaymentAmount;
 
         MembershipStatus st = getMembershipStatus(sys->members[i].expiryDate);
         if (st == STATUS_ACTIVE) activeMembers++;
@@ -31,6 +30,10 @@ void viewOverallStatisticsUI(const GymSystem *sys) {
         if (sys->members[i].plan >= 1 && sys->members[i].plan <= 4) {
             planCount[sys->members[i].plan]++;
         }
+    }
+
+    for (int i = 0; i < sys->paymentCount; ++i) {
+        totalRevenue += sys->payments[i].amount;
     }
 
     printf("Total Active Registered Members: %d\n", totalMembers);
@@ -46,7 +49,7 @@ void viewOverallStatisticsUI(const GymSystem *sys) {
     printf("  - Half-Yearly         : %d\n", planCount[PLAN_HALF_YEARLY]);
     printf("  - Yearly              : %d\n", planCount[PLAN_YEARLY]);
     printf("--------------------------------------------------\n");
-    printf(" Total Latest Payments (active members): $%.2f\n", totalRevenue);
+    printf(" Total Recorded Payments (ledger): $%.2f\n", totalRevenue);
     printf(" Total Workouts Logged  : %d\n", sys->workoutCount);
     printf("==================================================\n");
 
@@ -124,6 +127,10 @@ void exportGymSummaryReportToFile(const GymSystem *sys) {
         }
     }
 
+    for (int i = 0; i < sys->paymentCount; ++i) {
+        totalRevenue += sys->payments[i].amount;
+    }
+
     fprintf(fp, "========================================================================================\n");
     fprintf(fp, "                      COUNCIL OF KANGS - GYM MANAGEMENT SYSTEM REPORT                  \n");
     fprintf(fp, "                              Generated on: %s                                          \n", todayStr);
@@ -135,7 +142,7 @@ void exportGymSummaryReportToFile(const GymSystem *sys) {
     fprintf(fp, " Active Members           : %d\n", activeMembers);
     fprintf(fp, " Expiring Soon (<= 7 days): %d\n", expiringSoon);
     fprintf(fp, " Expired Memberships      : %d\n", expired);
-    fprintf(fp, " Latest Payment Total     : $%.2f (active members; not lifetime revenue)\n", totalRevenue);
+    fprintf(fp, " Total Recorded Payments   : $%.2f\n", totalRevenue);
     fprintf(fp, " Total Workout Logs       : %d\n\n", sys->workoutCount);
 
     fprintf(fp, "MEMBERSHIP DISTRIBUTION\n");
