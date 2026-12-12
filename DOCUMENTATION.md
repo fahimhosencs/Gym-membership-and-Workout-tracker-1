@@ -18,18 +18,18 @@
 
 ## 1. Introduction and Objectives
 
-Small to mid-sized fitness centers frequently depend on traditional manual record registers or disparate spreadsheets. This outdated approach leads to:
+Small to mid-sized fitness centers frequently depend on traditional manual record registers or disparate spreadsheets. This approach can lead to:
 - Lost or illegible customer records.
 - Missed renewal notices and uncollected membership dues.
 - Inability for fitness members to visualize progress or record personal records (PRs).
 - Data loss or accidental corruption.
 
-The **Gym Membership and Workout Tracker** is an enterprise-grade console software application built in pure **C**. It offers a structured, reliable, and high-performance system for both gym staff and athletes, featuring:
+The **Gym Membership and Workout Tracker** is an course-project application with console and Windows GUI interfaces built in pure **C**. It offers a structured, reliable, and high-performance system for both gym staff and athletes, featuring:
 1. **Menu-Driven Interactive Interface:** Intuitive role-based menus (Administrator Dashboard and Member Self-Portal).
 2. **Deterministic Expiry Calculations:** Leap-year compliant date mathematics that project accurate expiry dates across Monthly, Quarterly, Half-Yearly, and Yearly terms.
 3. **Comprehensive Workout & PR Logging:** Detailed workout sets, reps, load, and duration logging, paired with automatic Personal Best analysis.
 4. **Binary Data Persistence:** High-speed `fread` / `fwrite` serialization storing records reliably across application restarts.
-5. **Text-Based Reporting:** Printable and shareable summary dossiers exported directly to plain text.
+5. **Payment Ledger and Reporting:** Individual payment transactions are stored separately and used for revenue totals.\n6. **Text-Based Reporting:** Printable summary dossiers can be exported to plain text.
 
 ---
 
@@ -55,9 +55,9 @@ The application follows the **Separation of Concerns (SoC)** principle, isolatin
                     |                                   |
 +-------------------+-----------------------------------+-----------------------+
 |                       SHARED PERSISTENCE & UTILITIES                          |
-|  - fileio.c: Binary Serialization (members.dat, workouts.dat, backups)        |
+|  - fileio.c: Binary Serialization (members.dat, workouts.dat, payments.dat, backups)        |
 |  - utils.c : Leap-year calculation, date arithmetic, safe input sanitizers   |
-|  - auth.c  : Admin password verification & masked password input              |
+|  - auth.c  : PBKDF2-HMAC-SHA256 admin password verification and masked password input              |
 +-------------------------------------------------------------------------------+
 ```
 
@@ -65,7 +65,7 @@ The application follows the **Separation of Concerns (SoC)** principle, isolatin
 
 ## 3. Data Structures and Entity Schemas (`include/common.h`)
 
-All core records utilize fixed-size binary structures for predictable storage footprints and zero-allocation serialization.
+Core records use fixed-size binary structures for predictable storage footprints. The payment ledger is a separate collection in the system context.
 
 ### 3.1 Date Structure
 ```c
@@ -118,7 +118,7 @@ typedef struct {
 } WorkoutLog;
 ```
 
-### 3.5 Global System Context
+### 3.5 Payment Transaction Entity\n\nPayment transactions are stored separately in payments.dat so each renewal and manual payment can be retained without changing the legacy Member record layout. Each record stores a payment ID, member ID, amount, date, plan, and note.\n\n### 3.6 Global System Context
 ```c
 typedef struct {
     Member members[500];         /* Member collection (capacity: 500) */
@@ -231,12 +231,12 @@ make run
 
 ---
 
-## 8. Test Plan & Quality Assurance Matrix
+## 8. Test Plan (expected outcomes; not yet executed)
 
 | Test ID | Test Description | Input Data | Expected Output | Status |
 |---|---|---|---|---|
-| TC-01 | Admin Authentication | `admin123` | Access granted to Admin Dashboard | PASS |
-| TC-02 | Admin Auth Failure | `wrongpass` | Access denied, attempt count decrements | PASS |
+| TC-01 | First-run admin setup | Create and confirm a password of at least 12 characters | PBKDF2 hash saved; login accepts the password | NOT RUN |
+| TC-02 | Admin Auth Failure | `wrongpass` | Access denied, attempt count decrements | NOT RUN |
 | TC-03 | Member Registration | John Doe, 25, Male, Plan: Yearly | Member ID 1001 created, expiry set to +12 months | PASS |
 | TC-04 | Leap Year Handling | Join: 2024-02-28, Plan: 1 Month | Expiry: 2024-03-28 | PASS |
 | TC-05 | Expiry Status Alert | Expiry in 4 days | Marked as "Expiring Soon" | PASS |
