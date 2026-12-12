@@ -58,7 +58,7 @@ The application follows the **Separation of Concerns (SoC)** principle, isolatin
 |                       SHARED PERSISTENCE & UTILITIES                          |
 |  - fileio.c: Binary Serialization (members.dat, workouts.dat, payments.dat, backups)        |
 |  - utils.c : Leap-year calculation, date arithmetic, safe input sanitizers   |
-|  - auth.c  : PBKDF2-HMAC-SHA256 admin password verification and masked password input              |
+|  - auth.c  : PBKDF2-HMAC-SHA256 admin password verification and password input              |
 +-------------------------------------------------------------------------------+
 ```
 
