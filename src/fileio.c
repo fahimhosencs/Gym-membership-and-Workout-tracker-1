@@ -850,7 +850,7 @@ bool restoreDataBackup(GymSystem *sys) {
     }
     if (!ok) {
         remove(membersStage); remove(workoutsStage); remove(paymentsStage);
-        printf("[-] Restore rejected: archive is truncated, malformed, or contains invalid database records.\\n");
+        printf("[-] Restore rejected: archive is truncated, malformed, or contains invalid database records.\n");
         return false;
     }
 
@@ -865,7 +865,7 @@ bool restoreDataBackup(GymSystem *sys) {
         bool rolledBack = finishDatabaseTransaction(false);
         remove(membersStage); remove(workoutsStage); remove(paymentsStage);
         if (!rolledBack)
-            printf("[-] Restore failed and automatic rollback needs recovery at next startup. Do not delete the data folder.\\n");
+            printf("[-] Restore failed and automatic rollback needs recovery at next startup. Do not delete the data folder.\n");
         return false;
     }
     if (!finishDatabaseTransaction(true)) {
@@ -874,7 +874,7 @@ bool restoreDataBackup(GymSystem *sys) {
     }
 
     *sys = candidate;
-    printf("[+] Database restored successfully from '%s'.\\n", archivePath);
+    printf("[+] Database restored successfully from '%s'.\n", archivePath);
     return true;
 }
 
