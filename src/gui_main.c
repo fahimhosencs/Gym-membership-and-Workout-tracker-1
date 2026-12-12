@@ -1079,7 +1079,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
                 case ID_BTN_CREATE_BACKUP: {
                     if (createDataBackup()) {
-                        MessageBox(hWnd, "Complete backup saved in 'data/' folder:\n- members_backup.dat\n- workouts_backup.dat\n- payments_backup.dat", "Backup Success", MB_OK | MB_ICONINFORMATION);
+                        MessageBox(hWnd, "Complete database backup saved as:\ndata/database_backup.dat\n\nAll three data files are stored in one atomic archive.", "Backup Success", MB_OK | MB_ICONINFORMATION);
                     } else {
                         MessageBox(hWnd, "Failed to create backup.", "Backup Error", MB_OK | MB_ICONERROR);
                     }
