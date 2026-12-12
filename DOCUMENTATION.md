@@ -208,12 +208,7 @@ $$\text{DayNumber} = 365 y' + \lfloor y' / 4 \rfloor - \lfloor y' / 100 \rfloor 
 ## 6. Persistence & File Safety
 
 1. **Validated Atomic Storage:**
-   Member, workout, and payment files store count metadata before record arrays. Updates are written to temporary files and replace the prior file only after a successful write and flush. Loaders reject invalid counts, incomplete records, and trailing data.
-   ```c
-   fwrite(&sys->memberCount, sizeof(int), 1, fp);
-   fwrite(&sys->nextMemberId, sizeof(int), 1, fp);
-   fwrite(sys->members, sizeof(Member), sys->memberCount, fp);
-   ```
+   Member, workout, and payment files use a versioned header containing a magic signature, format version, record size, record count, and next ID. Loaders also recognize the previous two-integer legacy header, so existing files remain readable. On the next successful save, legacy files are rewritten in the current versioned format. Updates are written to temporary files and replace the prior file only after a successful write and flush. Loaders reject unsupported versions, record-size mismatches, invalid counts, invalid records, duplicate IDs, incomplete records, and trailing data.
 2. **Automated Backup Engine (`createDataBackup`):**
    Copies member, workout, and payment ledgers to their matching backup files using temporary files before replacement.
 3. **Input Sanitization:**
