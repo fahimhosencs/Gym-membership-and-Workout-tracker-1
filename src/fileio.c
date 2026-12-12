@@ -719,7 +719,7 @@ static bool appendBackupFile(FILE *archive, const char *path, uint64_t expectedS
 /* Create one consistent, atomically-published backup bundle. */
 bool createDataBackup(void) {
     if (!recoverPendingDatabaseTransaction()) {
-        printf("[-] Backup cancelled: pending database recovery could not be completed.\\n");
+        printf("[-] Backup cancelled: pending database recovery could not be completed.\n");
         return false;
     }
 
@@ -731,7 +731,7 @@ bool createDataBackup(void) {
     if (!getBackupFileSize(MEMBERS_FILE, &header.membersSize) ||
         !getBackupFileSize(WORKOUTS_FILE, &header.workoutsSize) ||
         !getBackupFileSize(PAYMENTS_FILE, &header.paymentsSize)) {
-        printf("[-] Backup cancelled: one or more database files are unavailable.\\n");
+        printf("[-] Backup cancelled: one or more database files are unavailable.\n");
         return false;
     }
 
@@ -750,10 +750,10 @@ bool createDataBackup(void) {
     if (ok) ok = replaceFileAtomically(temporaryPath, backupPath);
     if (!ok) {
         remove(temporaryPath);
-        printf("[-] Backup failed. The previous complete backup was preserved.\\n");
+        printf("[-] Backup failed. The previous complete backup was preserved.\n");
         return false;
     }
 
-    printf("[+] Complete atomic database backup created: '%s'.\\n", backupPath);
+    printf("[+] Complete atomic database backup created: '%s'.\n", backupPath);
     return true;
 }
