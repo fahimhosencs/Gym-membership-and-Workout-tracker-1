@@ -1,0 +1,281 @@
+#include "utils.h"
+#include <ctype.h>
+
+#ifdef _WIN32
+#include <conio.h>
+#else
+#include <termios.h>
+#include <unistd.h>
+#endif
+
+/* Return current system date */
+Date getCurrentDate(void) {
+    time_t t = time(NULL);
+    struct tm tm_info;
+#if defined(_WIN32)
+    localtime_s(&tm_info, &t);
+#else
+    localtime_r(&t, &tm_info);
+#endif
+
+    Date d;
+    d.day = tm_info.tm_mday;
+    d.month = tm_info.tm_mon + 1;
+    d.year = tm_info.tm_year + 1900;
+    return d;
+}
+
+/* Leap year test */
+bool isLeapYear(int year) {
+    if (year % 400 == 0) return true;
+    if (year % 100 == 0) return false;
+    return (year % 4 == 0);
+}
+
+/* Get days in a specific month */
+int getDaysInMonth(int month, int year) {
+    static const int daysPerMonth[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (month < 1 || month > 12) return 0;
+    if (month == 2 && isLeapYear(year)) {
+        return 29;
+    }
+    return daysPerMonth[month - 1];
+}
+
+/* Validate date */
+bool isValidDate(Date d) {
+    if (d.year < 1900 || d.year > 2100) return false;
+    if (d.month < 1 || d.month > 12) return false;
+    int maxDays = getDaysInMonth(d.month, d.year);
+    if (d.day < 1 || d.day > maxDays) return false;
+    return true;
+}
+
+/* Format date as YYYY-MM-DD */
+void formatDate(Date d, char *buffer) {
+    if (!buffer) return;
+    sprintf(buffer, "%04d-%02d-%02d", d.year, d.month, d.day);
+}
+
+/* Compare two dates: -1 if d1 < d2, 0 if equal, 1 if d1 > d2 */
+int compareDates(Date d1, Date d2) {
+    if (d1.year != d2.year) {
+        return (d1.year < d2.year) ? -1 : 1;
+    }
+    if (d1.month != d2.month) {
+        return (d1.month < d2.month) ? -1 : 1;
+    }
+    if (d1.day != d2.day) {
+        return (d1.day < d2.day) ? -1 : 1;
+    }
+    return 0;
+}
+
+/* Add months to date, properly handling month ends and leap years */
+Date addMonthsToDate(Date start, int months) {
+    Date result = start;
+    int totalMonths = (result.year * 12) + (result.month - 1) + months;
+    result.year = totalMonths / 12;
+    result.month = (totalMonths % 12) + 1;
+
+    int maxDays = getDaysInMonth(result.month, result.year);
+    if (result.day > maxDays) {
+        result.day = maxDays;
+    }
+    return result;
+}
+
+/* Helper to convert date to Julian-like day number for distance calculation */
+static long dateToDayNumber(Date d) {
+    long m = (d.month + 9) % 12;
+    long y = d.year - m / 10;
+    return 365 * y + y / 4 - y / 100 + y / 400 + (m * 306 + 5) / 10 + (d.day - 1);
+}
+
+/* Returns difference in days (d2 - d1) */
+int daysBetweenDates(Date d1, Date d2) {
+    return (int)(dateToDayNumber(d2) - dateToDayNumber(d1));
+}
+
+/* Clear console */
+void clearScreen(void) {
+#ifdef _WIN32
+    system("cls");
+#else
+    system("clear");
+#endif
+}
+
+/* Pause until Enter is pressed */
+void pauseScreen(void) {
+    printf("\nPress [Enter] to continue...");
+    int ch;
+    while ((ch = getchar()) != '\n' && ch != EOF);
+}
+
+/* Trim leading and trailing whitespace */
+void trimWhitespace(char *str) {
+    if (!str) return;
+    char *start = str;
+    while (isspace((unsigned char)*start)) {
+        start++;
+    }
+    if (*start == '\0') {
+        *str = '\0';
+        return;
+    }
+    char *end = start + strlen(start) - 1;
+    while (end > start && isspace((unsigned char)*end)) {
+        end--;
+    }
+    *(end + 1) = '\0';
+    if (start != str) {
+        memmove(str, start, (size_t)(end - start + 2));
+    }
+}
+
+/* Safe string input with trim and length validation */
+bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty) {
+    char buffer[256];
+    while (1) {
+        printf("%s", prompt);
+        if (!fgets(buffer, sizeof(buffer), stdin)) {
+            return false;
+        }
+        trimWhitespace(buffer);
+        if (strlen(buffer) == 0) {
+            if (allowEmpty) {
+                dest[0] = '\0';
+                return true;
+            }
+            printf("Error: Input cannot be empty. Please try again.\n");
+            continue;
+        }
+        if ((int)strlen(buffer) >= maxLen) {
+            printf("Error: Input exceeds maximum allowed length of %d characters.\n", maxLen - 1);
+            continue;
+        }
+        strncpy(dest, buffer, maxLen - 1);
+        dest[maxLen - 1] = '\0';
+        return true;
+    }
+}
+
+/* Safe integer input with range check */
+int getIntInput(const char *prompt, int minVal, int maxVal) {
+    char buffer[64];
+    int value;
+    while (1) {
+        printf("%s", prompt);
+        if (!fgets(buffer, sizeof(buffer), stdin)) {
+            continue;
+        }
+        trimWhitespace(buffer);
+        if (strlen(buffer) == 0) {
+            printf("Error: Please enter a valid number.\n");
+            continue;
+        }
+        char *endptr;
+        long parsed = strtol(buffer, &endptr, 10);
+        if (*endptr != '\0') {
+            printf("Error: Invalid numeric input. Please enter digits only.\n");
+            continue;
+        }
+        if (parsed < minVal || parsed > maxVal) {
+            printf("Error: Value must be between %d and %d.\n", minVal, maxVal);
+            continue;
+        }
+        value = (int)parsed;
+        break;
+    }
+    return value;
+}
+
+/* Safe double input with range check */
+double getDoubleInput(const char *prompt, double minVal, double maxVal) {
+    char buffer[64];
+    double value;
+    while (1) {
+        printf("%s", prompt);
+        if (!fgets(buffer, sizeof(buffer), stdin)) {
+            continue;
+        }
+        trimWhitespace(buffer);
+        if (strlen(buffer) == 0) {
+            printf("Error: Please enter a valid number.\n");
+            continue;
+        }
+        char *endptr;
+        value = strtod(buffer, &endptr);
+        if (*endptr != '\0') {
+            printf("Error: Invalid numeric input. Please enter a valid decimal number.\n");
+            continue;
+        }
+        if (value < minVal || value > maxVal) {
+            printf("Error: Value must be between %.2f and %.2f.\n", minVal, maxVal);
+            continue;
+        }
+        break;
+    }
+    return value;
+}
+
+/* Safe Date input in YYYY-MM-DD or DD-MM-YYYY format */
+bool getDateInput(const char *prompt, Date *outDate) {
+    char buffer[64];
+    while (1) {
+        printf("%s (YYYY-MM-DD, or leave blank for today): ", prompt);
+        if (!fgets(buffer, sizeof(buffer), stdin)) {
+            return false;
+        }
+        trimWhitespace(buffer);
+        if (strlen(buffer) == 0) {
+            *outDate = getCurrentDate();
+            return true;
+        }
+        int y, m, d;
+        if (sscanf(buffer, "%d-%d-%d", &y, &m, &d) == 3) {
+            Date temp = { d, m, y };
+            if (isValidDate(temp)) {
+                *outDate = temp;
+                return true;
+            }
+        }
+        /* Also allow DD/MM/YYYY */
+        if (sscanf(buffer, "%d/%d/%d", &d, &m, &y) == 3) {
+            Date temp = { d, m, y };
+            if (isValidDate(temp)) {
+                *outDate = temp;
+                return true;
+            }
+        }
+        printf("Error: Invalid date! Please format as YYYY-MM-DD (e.g. 2026-11-19).\n");
+    }
+}
+
+/* Masked password reader */
+void getPasswordInput(const char *prompt, char *dest, int maxLen) {
+    printf("%s", prompt);
+    int idx = 0;
+#ifdef _WIN32
+    int ch;
+    while ((ch = _getch()) != '\r' && ch != '\n' && ch != EOF) {
+        if (ch == '\b') { /* Backspace */
+            if (idx > 0) {
+                idx--;
+                printf("\b \b");
+            }
+        } else if (idx < maxLen - 1 && isprint(ch)) {
+            dest[idx++] = (char)ch;
+            printf("*");
+        }
+    }
+    dest[idx] = '\0';
+    printf("\n");
+#else
+    /* Fallback for non-windows */
+    if (fgets(dest, maxLen, stdin)) {
+        trimWhitespace(dest);
+    }
+#endif
+}
