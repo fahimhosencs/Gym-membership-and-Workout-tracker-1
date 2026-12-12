@@ -297,7 +297,9 @@ static bool copyBinaryFile(const char *srcPath, const char *dstPath) {
     FILE *src = fopen(srcPath, "rb");
     if (!src) return false;
 
-    FILE *dst = fopen(dstPath, "wb");
+    char temporaryPath[512];
+    snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", dstPath);
+    FILE *dst = fopen(temporaryPath, "wb");
     if (!dst) {
         fclose(src);
         return false;
@@ -327,23 +329,23 @@ static bool copyBinaryFile(const char *srcPath, const char *dstPath) {
         ok = false;
     }
 
-    if (!ok) {
-        remove(dstPath);
-    }
+    if (ok) ok = replaceFileAtomically(temporaryPath, dstPath);
+    if (!ok) remove(temporaryPath);
     return ok;
 }
 
 /* Create backup of existing data files */
 bool createDataBackup(void) {
-    bool b1 = copyBinaryFile(MEMBERS_FILE, "data/members_backup.dat");
-    bool b2 = copyBinaryFile(WORKOUTS_FILE, "data/workouts_backup.dat");
+    bool membersOk = copyBinaryFile(MEMBERS_FILE, "data/members_backup.dat");
+    bool workoutsOk = copyBinaryFile(WORKOUTS_FILE, "data/workouts_backup.dat");
+    bool paymentsOk = copyBinaryFile(PAYMENTS_FILE, "data/payments_backup.dat");
 
-    if (b1 && b2) {
-        printf("[+] Data backup created successfully in 'data/' folder.\n");
+    if (membersOk && workoutsOk && paymentsOk) {
+        printf("[+] Complete database backup created in 'data/' (members, workouts, payments).\n");
         return true;
     }
-    if (b1 || b2) {
-        printf("[!] Partial backup created. Check that both data files exist.\n");
+    if (membersOk || workoutsOk || paymentsOk) {
+        printf("[!] Partial backup created. Check all three backup files.\n");
         return false;
     }
 
