@@ -9,7 +9,8 @@ DATA_DIR = data
 ifeq ($(OS),Windows_NT)
     TARGET_CLI = gym_tracker.exe
     TARGET_GUI = gym_tracker_gui.exe
-    GUI_LIBS = -mwindows -lcomctl32 -lgdi32
+    GUI_LIBS = -mwindows -lcomctl32 -lgdi32 -lbcrypt
+    CRYPTO_LIBS = -lbcrypt
     MKDIR = if not exist $(1) mkdir $(1)
     COPY = copy /Y
     RM = del /Q /F
@@ -18,6 +19,7 @@ else
     TARGET_CLI = gym_tracker
     TARGET_GUI = gym_tracker_gui
     GUI_LIBS =
+    CRYPTO_LIBS = -lcrypto
     MKDIR = mkdir -p $(1)
     COPY = cp
     RM = rm -f
@@ -34,12 +36,12 @@ setup:
 	@$(call MKDIR,$(DATA_DIR))
 
 $(TARGET_CLI): $(CLI_SRC) | setup
-	$(CC) $(CFLAGS) $(CLI_SRC) -o $@
+	$(CC) $(CFLAGS) $(CLI_SRC) $(CRYPTO_LIBS) -o $@
 	$(COPY) $@ $(BIN_DIR)/$@
 
 ifeq ($(OS),Windows_NT)
 $(TARGET_GUI): $(GUI_SRC) | setup
-	$(CC) $(CFLAGS) $(GUI_SRC) $(GUI_LIBS) -o $@
+	$(CC) $(CFLAGS) $(GUI_SRC) $(GUI_LIBS) $(CRYPTO_LIBS) -o $@
 	$(COPY) $@ $(BIN_DIR)/$@
 endif
 
