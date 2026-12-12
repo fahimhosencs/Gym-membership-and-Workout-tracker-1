@@ -1,143 +1,192 @@
 # Gym Membership and Workout Tracker in C
 
-**Team Name:** Council of Kangs  
-**Language:** C (C99 Standard)  
-**Team Members:**
-- **Fahim Hossen** (Student ID: 41250202903) — Member Management Module & File Handling
-- **Abdur Rahman Sakib** (Student ID: 41250202862) — Membership Plans, Payments & Expiry Logic
-- **Mustakim Billah Mezba** (Student ID: 41250202824) — Workout Tracker, Reports & Testing
+A C-based application for managing gym members, membership plans, payments, and workout records. The project includes a Windows graphical interface and a command-line interface.
 
----
+## Project Information
 
-## 📌 Project Overview
-The **Gym Membership and Workout Tracker** is a robust, modular console-based application written entirely in pure **C**. It solves the problem of manual paper registers and fragmented spreadsheets in small-to-mid sized gyms by centralizing member registrations, automated membership renewals/expiry calculations, daily workout logging, personal best (PR) analytics, and comprehensive management reporting with persistent binary file storage.
+- **Team:** Council of Kangs
+- **Language:** C (C99)
+- **GUI:** Windows API (Win32)
+- **Storage:** Binary files
 
----
+### Team Members
 
-## 🚀 Two Running Modes Available
+| Name | Student ID | Responsibility |
+|---|---|---|
+| Fahim Hossen | 41250202903 | Member management and file handling |
+| Abdur Rahman Sakib | 41250202862 | Membership plans, payments, and expiry calculations |
+| Mustakim Billah Mezba | 41250202824 | Workout tracking, reports, and testing |
 
-You have **two complete interfaces** built 100% in pure C:
-1. **🖥️ Graphical User Interface (GUI):** [`gym_tracker_gui.exe`](file:///c:/Users/HP/teamkangs/gym_tracker_gui.exe)  
-   - Built natively with **Pure C Win32 API** (`<windows.h>`, `<commctrl.h>`).
-   - Clean, tabbed desktop application with interactive tables (ListViews), dialogs, real-time search, plan renewal, workout logging, and reporting.
-   - Zero external libraries or C++ required!
+## Project Overview
 
-2. **⌨️ Interactive Console Interface:** [`gym_tracker.exe`](file:///c:/Users/HP/teamkangs/gym_tracker.exe)  
-   - Classic terminal-based, menu-driven interface as originally proposed.
+The application is designed to help a gym keep track of its members and their activity. It supports member registration, membership renewals, expiry-date calculations, workout logging, personal records, and report generation.
 
----
+Member and workout information is stored in binary data files so that records can be loaded again when the application is reopened.
 
-## 🗂️ Project Directory Structure
+## Application Interfaces
 
-```
+The project provides two interfaces:
+
+### 1. Graphical User Interface
+
+The Windows GUI is built using the Win32 API and the C programming language. It provides:
+
+- Member registration, search, and management
+- Membership plan selection and renewal
+- Workout logging and history
+- Personal best records
+- Reports and data backup
+
+### 2. Command-Line Interface
+
+The console version provides a menu-based way to use the member management, membership, workout, and reporting features.
+
+## Project Structure
+
+```text
 teamkangs/
-│
-├── gym_tracker_gui.exe       # 🎨 Pure C Windows Graphical (GUI) App
-├── gym_tracker.exe           # ⌨️ Console Terminal App
-├── build.bat                 # One-click Windows build for BOTH apps
-├── Makefile                  # Cross-platform Makefile
-├── README.md                 # Quick start guide & summary documentation
-├── DOCUMENTATION.md          # Technical architecture & user manual
-│
-├── bin/                      # Compiled binaries backup
-│   ├── gym_tracker_gui.exe
-│   └── gym_tracker.exe
-│
-├── data/                     # Persistent binary database files
-│   ├── members.dat
-│   ├── workouts.dat
-│   ├── admin_pass.dat
-│   ├── members_backup.dat
-│   └── workouts_backup.dat
-│
-├── include/                  # Header definitions
-│   ├── common.h
-│   ├── utils.h
-│   ├── fileio.h
-│   ├── auth.h
-│   ├── member.h
-│   ├── membership.h
-│   ├── workout.h
-│   └── reports.h
-│
-└── src/                      # Source implementations in pure C
-    ├── gui_main.c            # 🎨 Native Win32 GUI implementation (Pure C)
-    ├── main.c                # ⌨️ Console interface implementation
-    ├── utils.c               # Safe I/O, leap year, date arithmetic
-    ├── fileio.c              # Binary serialization & backup engine
-    ├── auth.c                # Password authentication
-    ├── member.c              # Member CRUD logic
-    ├── membership.c          # Expiry date computation & renewals
-    ├── workout.c             # Workout logging & PR calculations
-    └── reports.c             # Business intelligence & text exports
+|
+├── build.bat
+├── Makefile
+├── README.md
+├── DOCUMENTATION.md
+|
+├── bin/
+|   ├── gym_tracker_gui.exe
+|   └── gym_tracker.exe
+|
+├── data/
+|   ├── members.dat
+|   ├── workouts.dat
+|   ├── admin_pass.dat
+|   ├── members_backup.dat
+|   └── workouts_backup.dat
+|
+├── include/
+|   ├── common.h
+|   ├── utils.h
+|   ├── fileio.h
+|   ├── auth.h
+|   ├── member.h
+|   ├── membership.h
+|   ├── workout.h
+|   └── reports.h
+|
+└── src/
+    ├── gui_main.c
+    ├── main.c
+    ├── utils.c
+    ├── fileio.c
+    ├── auth.c
+    ├── member.c
+    ├── membership.c
+    ├── workout.c
+    └── reports.c
 ```
 
----
+## Build and Run
 
-## 🚀 How to Compile and Run
+### Windows
 
-### 1. Quick Run on Windows (Recommended)
-Double-click `build.bat` or run it from Command Prompt / PowerShell:
+Make sure GCC is installed and available in your system PATH. Open a terminal in the project directory and run:
+
 ```cmd
 build.bat
 ```
-This automatically compiles all C source files with GCC and launches `bin\gym_tracker.exe`.
 
-### 2. Manual Compilation via GCC
+The batch file builds the application. Follow the messages shown in the terminal to see whether compilation completed successfully.
+
+### Compile with GCC
+
+Create the output and data directories if they do not already exist:
+
 ```bash
-# Create directories
 mkdir bin
 mkdir data
+```
 
-# Compile all source files
-gcc -Wall -Wextra -std=c99 -Iinclude src/*.c -o bin/gym_tracker.exe
+Build the console application:
 
-# Run the program
+```bash
+gcc -Wall -Wextra -std=c99 -Iinclude src/main.c src/utils.c src/fileio.c src/auth.c src/member.c src/membership.c src/workout.c src/reports.c -o bin/gym_tracker
+```
+
+Run it on Linux or macOS:
+
+```bash
+./bin/gym_tracker
+```
+
+On Windows, run the generated executable from the terminal:
+
+```cmd
 bin\gym_tracker.exe
 ```
 
-### 3. Using Makefile (Linux / macOS / Windows MinGW)
+### Build the Windows GUI
+
+The GUI uses the Win32 API and Windows common controls. With a MinGW-w64 GCC toolchain, compile the GUI source files and link the required Windows libraries:
+
 ```bash
-make
-make run
+gcc -Wall -Wextra -std=c99 -Iinclude src/gui_main.c src/utils.c src/fileio.c src/auth.c src/member.c src/membership.c src/workout.c src/reports.c -o bin/gym_tracker_gui.exe -lcomctl32
 ```
 
-### 4. Running inside Code::Blocks
-1. Open Code::Blocks -> **File** -> **New** -> **Project** -> **Console Application (C)**.
-2. Add all files from `src/` to your project sources, and `include/` to project headers.
-3. In **Project** -> **Build options** -> **Search directories** -> **Compiler**, add the `include` folder path.
-4. Click **Build and Run (F9)**.
+### Code::Blocks
 
----
+1. Open Code::Blocks and create a C project, or open the existing project if one is provided.
+2. Add the required source files from the `src/` directory.
+3. Add the `include/` directory to the compiler search paths.
+4. Build and run the project.
 
-## 🔑 Default Credentials
-- **Admin Password:** `admin123` (Changeable directly from the Admin Dashboard)
-- **Member Access:** Log in using your registered **Member ID** and **Phone Number**.
+## Login Information
 
----
+- **Default admin password:** `admin123`
+- **Member access:** Use the registered Member ID and phone number.
 
-## ✨ Key Features Implemented
+Change the default admin password before using the application with real member information. The current file-based password storage is intended for this project and should not be treated as production-grade authentication.
 
-1. **Member Management (Fahim Hossen)**
-   - Add new member with auto-generated ID, personal demographics, and contact info.
-   - Formatted ASCII table viewer for all members.
-   - Case-insensitive search by Member ID or substring in Member Name.
-   - Update member information safely.
-   - Soft-delete member records.
+## Features
 
-2. **Membership Plans & Payments (Abdur Rahman Sakib)**
-   - Pre-configured plans: Monthly ($30), Quarterly ($80), Half-Yearly ($150), Yearly ($270).
-   - Automated leap-year aware expiry date computation.
-   - Live status calculation: `Active`, `Expiring Soon (<= 7 days)`, or `Expired`.
-   - Seamless plan renewal and plan upgrade workflows.
+### Member Management
 
-3. **Workout Tracking & Personal Bests (Mustakim Billah Mezba)**
-   - Log daily workouts: Exercise name, sets, reps, weight lifted (kg), duration (minutes), date.
-   - Filter workout history by date or exercise name.
-   - Automatic Personal Record (PR) tracker computing maximum weight and best set/rep counts per exercise.
+- Register members with an automatically assigned ID.
+- Store member details such as name, age, gender, phone number, and address.
+- Search for members by ID or name.
+- Update member information.
+- Mark member records as deleted without immediately removing them from storage.
 
-4. **Analytics & File Export**
-   - Live gym overview: total members, active ratio, revenue generated, plan breakdown.
-   - Export full gym report to `gym_summary_report.txt`.
-   - Export individual member progress dossiers to `member_report_<id>.txt`.
-   - One-click binary data backup mechanism.
+### Membership Plans and Payments
+
+The application includes four membership plans:
+
+| Plan | Duration | Fee |
+|---|---:|---:|
+| Monthly | 1 month | $30 |
+| Quarterly | 3 months | $80 |
+| Half-Yearly | 6 months | $150 |
+| Yearly | 12 months | $270 |
+
+- Calculate membership expiry dates.
+- Account for leap years when calculating dates.
+- Show membership status as Active, Expiring Soon, or Expired.
+- Renew memberships and change plans.
+
+### Workout Tracking
+
+- Record exercise name, sets, reps, weight, duration, and date.
+- View workout history.
+- Track personal bests for exercises.
+
+### Reports and Data Backup
+
+- View a summary of gym activity.
+- Export a gym summary to `gym_summary_report.txt`.
+- Export an individual member report to `member_report_<id>.txt`.
+- Create backups of member and workout data.
+
+## Notes
+
+- The graphical interface is designed for Windows.
+- The console application is more suitable for command-line environments.
+- The application uses local binary files for data storage.
+- Keep backup copies of the files in the `data/` directory.
