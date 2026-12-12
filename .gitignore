@@ -1,0 +1,24 @@
+# Portable compiler toolchain (local build dependency)
+w64devkit/
+*.zip
+
+# Compiled binaries and object files
+*.exe
+*.o
+*.obj
+*.out
+bin/
+
+# Runtime binary database and backup files
+data/*.dat
+
+# Exported text reports
+gym_summary_report.txt
+member_report_*.txt
+
+# IDE / OS temporary files
+.vscode/
+*.layout
+*.depend
+Thumbs.db
+.DS_Store
