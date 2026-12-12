@@ -1,0 +1,248 @@
+#include "common.h"
+#include "utils.h"
+#include "fileio.h"
+#include "auth.h"
+#include "member.h"
+#include "membership.h"
+#include "workout.h"
+#include "reports.h"
+
+/* Submenu: Member Management */
+static void memberManagementMenu(GymSystem *sys) {
+    while (1) {
+        clearScreen();
+        printf("==================================================\n");
+        printf("            MEMBER MANAGEMENT MODULE              \n");
+        printf("==================================================\n");
+        printf(" 1. Register New Member\n");
+        printf(" 2. View All Members\n");
+        printf(" 3. Search Member (by ID or Name)\n");
+        printf(" 4. Update Member Details\n");
+        printf(" 5. Delete Member Record\n");
+        printf(" 6. Back to Admin Menu\n");
+        printf("==================================================\n");
+
+        int choice = getIntInput("Select Option (1-6): ", 1, 6);
+        switch (choice) {
+            case 1: addMemberUI(sys); break;
+            case 2: viewAllMembersUI(sys); break;
+            case 3: searchMemberUI(sys); break;
+            case 4: updateMemberUI(sys); break;
+            case 5: deleteMemberUI(sys); break;
+            case 6: return;
+        }
+    }
+}
+
+/* Submenu: Memberships & Payments */
+static void membershipPlansMenu(GymSystem *sys) {
+    while (1) {
+        clearScreen();
+        printf("==================================================\n");
+        printf("          MEMBERSHIP PLANS & PAYMENTS             \n");
+        printf("==================================================\n");
+        printf(" 1. View Available Membership Plans\n");
+        printf(" 2. Renew or Upgrade a Membership\n");
+        printf(" 3. Filter Members by Status (Active/Expiring/Expired)\n");
+        printf(" 4. Record Payment / Adjust Fee\n");
+        printf(" 5. Back to Admin Menu\n");
+        printf("==================================================\n");
+
+        int choice = getIntInput("Select Option (1-5): ", 1, 5);
+        switch (choice) {
+            case 1:
+                clearScreen();
+                displayAvailablePlans();
+                pauseScreen();
+                break;
+            case 2: renewOrUpgradeMembershipUI(sys); break;
+            case 3: viewMembershipsByStatusUI(sys); break;
+            case 4: recordPaymentUI(sys); break;
+            case 5: return;
+        }
+    }
+}
+
+/* Submenu: Workout Tracker (Admin access) */
+static void workoutTrackerMenu(GymSystem *sys) {
+    while (1) {
+        clearScreen();
+        printf("==================================================\n");
+        printf("             WORKOUT TRACKER MODULE               \n");
+        printf("==================================================\n");
+        printf(" 1. Log Workout for a Member\n");
+        printf(" 2. View Workout History (All or Filtered)\n");
+        printf(" 3. View Personal Bests (PRs)\n");
+        printf(" 4. Delete an Erroneous Workout Log\n");
+        printf(" 5. Back to Admin Menu\n");
+        printf("==================================================\n");
+
+        int choice = getIntInput("Select Option (1-5): ", 1, 5);
+        switch (choice) {
+            case 1: logWorkoutUI(sys, 0); break;
+            case 2: viewWorkoutHistoryUI(sys, 0); break;
+            case 3: viewPersonalBestsUI(sys, 0); break;
+            case 4: deleteWorkoutLogUI(sys); break;
+            case 5: return;
+        }
+    }
+}
+
+/* Submenu: Member Self-Service Portal */
+static void memberPortalMenu(GymSystem *sys) {
+    clearScreen();
+    printf("==================================================\n");
+    printf("               MEMBER SELF-PORTAL                 \n");
+    printf("==================================================\n");
+
+    int id = getIntInput("Enter Your Member ID: ", 1, 999999);
+    Member *m = getMemberById(sys, id);
+    if (!m) {
+        printf("\n[-] Member ID %d not found in the gym database.\n", id);
+        pauseScreen();
+        return;
+    }
+
+    /* Verify phone for privacy */
+    char phoneConfirm[32];
+    getStringInput("Confirm registered phone number: ", phoneConfirm, sizeof(phoneConfirm), false);
+    if (strcmp(phoneConfirm, m->phone) != 0) {
+        printf("\n[-] Authentication failed: Phone number did not match.\n");
+        pauseScreen();
+        return;
+    }
+
+    while (1) {
+        clearScreen();
+        printf("==================================================\n");
+        printf(" Welcome, %s (Member #%d)\n", m->name, m->id);
+        printf("==================================================\n");
+        printf(" 1. View My Profile & Expiry Status\n");
+        printf(" 2. Log Today's Workout\n");
+        printf(" 3. View My Workout History\n");
+        printf(" 4. View My Personal Bests (PRs)\n");
+        printf(" 5. Export My Fitness Report to File\n");
+        printf(" 6. Logout to Main Menu\n");
+        printf("==================================================\n");
+
+        int choice = getIntInput("Select Option (1-6): ", 1, 6);
+        switch (choice) {
+            case 1:
+                clearScreen();
+                displayMemberCard(m);
+                pauseScreen();
+                break;
+            case 2:
+                logWorkoutUI(sys, m->id);
+                break;
+            case 3:
+                viewWorkoutHistoryUI(sys, m->id);
+                break;
+            case 4:
+                viewPersonalBestsUI(sys, m->id);
+                break;
+            case 5:
+                exportMemberReportToFile(sys, m->id);
+                break;
+            case 6:
+                return;
+        }
+    }
+}
+
+/* Admin Dashboard Menu */
+static void adminDashboard(GymSystem *sys) {
+    while (1) {
+        clearScreen();
+        printf("==================================================\n");
+        printf("              ADMINISTRATOR DASHBOARD             \n");
+        printf("==================================================\n");
+        printf(" 1. Member Management\n");
+        printf(" 2. Membership Plans & Payments\n");
+        printf(" 3. Workout Tracker\n");
+        printf(" 4. Reports & Analytics\n");
+        printf(" 5. Create Data Backup\n");
+        printf(" 6. Change Admin Password\n");
+        printf(" 7. Logout to Main Menu\n");
+        printf("==================================================\n");
+
+        int choice = getIntInput("Select Option (1-7): ", 1, 7);
+        switch (choice) {
+            case 1: memberManagementMenu(sys); break;
+            case 2: membershipPlansMenu(sys); break;
+            case 3: workoutTrackerMenu(sys); break;
+            case 4: reportsMenuUI(sys); break;
+            case 5:
+                clearScreen();
+                createDataBackup();
+                pauseScreen();
+                break;
+            case 6:
+                clearScreen();
+                changeAdminPassword();
+                pauseScreen();
+                break;
+            case 7:
+                return;
+        }
+    }
+}
+
+/* Main Application Entry */
+int main(void) {
+    GymSystem systemState;
+    memset(&systemState, 0, sizeof(GymSystem));
+
+    initFileStorage();
+    initAdminPassword();
+
+    /* Load persistent binary data */
+    if (!loadAllData(&systemState)) {
+        printf("[!] Warning: Fresh database initialized.\n");
+    }
+
+    while (1) {
+        clearScreen();
+        printf("==================================================\n");
+        printf("         GYM MEMBERSHIP & WORKOUT TRACKER         \n");
+        printf("            Project by: Council of Kangs          \n");
+        printf("==================================================\n");
+        printf(" 1. Admin Login\n");
+        printf(" 2. Member Portal\n");
+        printf(" 3. View Gym Plans & General Info\n");
+        printf(" 4. Save and Exit\n");
+        printf("==================================================\n");
+
+        int choice = getIntInput("Select Option (1-4): ", 1, 4);
+        if (choice == 1) {
+            clearScreen();
+            if (promptAdminLogin()) {
+                pauseScreen();
+                adminDashboard(&systemState);
+            } else {
+                pauseScreen();
+            }
+        } else if (choice == 2) {
+            memberPortalMenu(&systemState);
+        } else if (choice == 3) {
+            clearScreen();
+            printf("==================================================\n");
+            printf("            COUNCIL OF KANGS FITNESS GYM          \n");
+            printf("==================================================\n");
+            displayAvailablePlans();
+            printf("\nFeatures Available:\n");
+            printf(" - Flexible plans with automatic expiry tracking\n");
+            printf(" - Workout logging (Sets, Reps, Weight, Duration)\n");
+            printf(" - Personal Best (PR) progress tracking\n");
+            printf(" - Instant report export to text file\n");
+            pauseScreen();
+        } else if (choice == 4) {
+            saveAllData(&systemState);
+            printf("\n[+] All gym records saved safely to disk.\n");
+            printf("[*] Thank you for using Council of Kangs Gym Tracker! Goodbye.\n\n");
+            break;
+        }
+    }
+
+    return 0;
+}
