@@ -239,6 +239,7 @@ int main(void) {
             }
         } else if (choice == 2) {
             memberPortalMenu(&systemState);
+            if (navigationRequest == 2) navigationRequest = 0;
         } else if (choice == 3) {
             clearScreen();
             printf("==================================================\n");
