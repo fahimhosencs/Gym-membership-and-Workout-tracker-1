@@ -160,7 +160,7 @@ bool loadWorkouts(GymSystem *sys) {
              == (size_t)count;
     }
 
-    if (ferror(fp) || fgetc(fp) != EOF) {
+    if (ferror(fp) || fgetc(fp) != EOF || ferror(fp)) {
         ok = false;
     }
     if (fclose(fp) != 0) {
@@ -170,8 +170,6 @@ bool loadWorkouts(GymSystem *sys) {
     if (!ok) {
         sys->workoutCount = 0;
         sys->nextWorkoutId = 5001;
-        sys->paymentCount = 0;
-        sys->nextPaymentId = 1;
         return false;
     }
 
@@ -298,7 +296,7 @@ bool saveAllData(const GymSystem *sys) {
     return okMembers && okWorkouts && okPayments;
 }
 
-/* Load both members and workouts */
+/* Load members, workouts, and payment history */
 bool loadAllData(GymSystem *sys) {
     if (!sys) return false;
 
