@@ -8,6 +8,9 @@
 #define DATA_FILE_VERSION 1U
 static const char DATA_FILE_MAGIC[8] = {'G','Y','M','D','A','T','A','1'};
 
+static bool recoverPendingMemberPaymentTransaction(void);
+static bool copyBinaryFile(const char *srcPath, const char *dstPath);
+
 typedef struct {
     char magic[8];
     uint32_t version;
@@ -434,7 +437,7 @@ bool saveAllData(const GymSystem *sys) {
 
 /* Load members, workouts, and payment history */
 bool loadAllData(GymSystem *sys) {
-    if (!sys) return false;
+    if (!sys || !recoverPendingMemberPaymentTransaction()) return false;
 
     bool okMembers = loadMembers(sys);
     bool okWorkouts = loadWorkouts(sys);
@@ -493,6 +496,125 @@ static bool copyBinaryFile(const char *srcPath, const char *dstPath) {
     if (!ok) remove(temporaryPath);
     return ok;
 }
+
+
+/*
+ * A small write-ahead recovery record keeps member profile and payment-ledger
+ * updates together. If the process exits between the two replacements,
+ * startup restores both pre-transaction snapshots before loading the database.
+ */
+typedef struct {
+    char magic[8];
+    uint32_t version;
+    uint32_t hadMembers;
+    uint32_t hadPayments;
+} MemberPaymentJournal;
+
+static const char MEMBER_PAYMENT_JOURNAL_MAGIC[8] = {'G','Y','M','T','X','N','1','\0'};
+#define MEMBER_PAYMENT_JOURNAL "data/member_payment.txn"
+#define MEMBER_PAYMENT_MEMBERS_BACKUP "data/members.txn.bak"
+#define MEMBER_PAYMENT_PAYMENTS_BACKUP "data/payments.txn.bak"
+
+static bool fileExistsForTransaction(const char *path, bool *exists) {
+    FILE *fp = fopen(path, "rb");
+    if (fp) {
+        if (fclose(fp) != 0) return false;
+        *exists = true;
+        return true;
+    }
+    if (errno == ENOENT) {
+        *exists = false;
+        return true;
+    }
+    return false;
+}
+
+static bool recoverPendingMemberPaymentTransaction(void) {
+    FILE *journalFile = fopen(MEMBER_PAYMENT_JOURNAL, "rb");
+    if (!journalFile) return errno == ENOENT;
+
+    MemberPaymentJournal journal;
+    bool ok = fread(&journal, sizeof(journal), 1, journalFile) == 1;
+    if (fgetc(journalFile) != EOF || ferror(journalFile)) ok = false;
+    if (fclose(journalFile) != 0) ok = false;
+    if (!ok || memcmp(journal.magic, MEMBER_PAYMENT_JOURNAL_MAGIC, 8) != 0 ||
+        journal.version != 1 || journal.hadMembers > 1 || journal.hadPayments > 1) {
+        return false;
+    }
+
+    if (journal.hadMembers) {
+        ok = copyBinaryFile(MEMBER_PAYMENT_MEMBERS_BACKUP, MEMBERS_FILE);
+    } else {
+        ok = remove(MEMBERS_FILE) == 0 || errno == ENOENT;
+    }
+    if (ok) {
+        if (journal.hadPayments) {
+            ok = copyBinaryFile(MEMBER_PAYMENT_PAYMENTS_BACKUP, PAYMENTS_FILE);
+        } else {
+            ok = remove(PAYMENTS_FILE) == 0 || errno == ENOENT;
+        }
+    }
+    if (!ok) return false;
+
+    if (remove(MEMBER_PAYMENT_JOURNAL) != 0) return false;
+    remove(MEMBER_PAYMENT_MEMBERS_BACKUP);
+    remove(MEMBER_PAYMENT_PAYMENTS_BACKUP);
+    return true;
+}
+
+static bool beginMemberPaymentTransaction(void) {
+    bool hadMembers = false, hadPayments = false;
+    if (!fileExistsForTransaction(MEMBERS_FILE, &hadMembers) ||
+        !fileExistsForTransaction(PAYMENTS_FILE, &hadPayments)) return false;
+
+    if (hadMembers) {
+        if (!copyBinaryFile(MEMBERS_FILE, MEMBER_PAYMENT_MEMBERS_BACKUP)) return false;
+    } else {
+        remove(MEMBER_PAYMENT_MEMBERS_BACKUP);
+    }
+    if (hadPayments) {
+        if (!copyBinaryFile(PAYMENTS_FILE, MEMBER_PAYMENT_PAYMENTS_BACKUP)) return false;
+    } else {
+        remove(MEMBER_PAYMENT_PAYMENTS_BACKUP);
+    }
+
+    MemberPaymentJournal journal;
+    memset(&journal, 0, sizeof(journal));
+    memcpy(journal.magic, MEMBER_PAYMENT_JOURNAL_MAGIC, 8);
+    journal.version = 1;
+    journal.hadMembers = hadMembers ? 1U : 0U;
+    journal.hadPayments = hadPayments ? 1U : 0U;
+
+    char temporaryPath[sizeof(MEMBER_PAYMENT_JOURNAL) + 8];
+    snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", MEMBER_PAYMENT_JOURNAL);
+    FILE *fp = fopen(temporaryPath, "wb");
+    if (!fp) return false;
+    bool ok = fwrite(&journal, sizeof(journal), 1, fp) == 1;
+    if (fflush(fp) != 0) ok = false;
+    if (fclose(fp) != 0) ok = false;
+    if (ok) ok = replaceFileAtomically(temporaryPath, MEMBER_PAYMENT_JOURNAL);
+    if (!ok) remove(temporaryPath);
+    return ok;
+}
+
+bool saveMemberAndPaymentsAtomically(const GymSystem *sys) {
+    if (!sys || !beginMemberPaymentTransaction()) return false;
+
+    bool ok = saveMembers(sys) && savePayments(sys);
+    if (!ok) {
+        recoverPendingMemberPaymentTransaction();
+        return false;
+    }
+
+    if (remove(MEMBER_PAYMENT_JOURNAL) != 0) {
+        recoverPendingMemberPaymentTransaction();
+        return false;
+    }
+    remove(MEMBER_PAYMENT_MEMBERS_BACKUP);
+    remove(MEMBER_PAYMENT_PAYMENTS_BACKUP);
+    return true;
+}
+
 
 /* Create backup of existing data files */
 bool createDataBackup(void) {
