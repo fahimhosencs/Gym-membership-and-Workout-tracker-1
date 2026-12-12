@@ -125,18 +125,29 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
                     return TRUE;
                 }
 
-                int age = atoi(ageStr);
-                if (age < 12 || age > 100) {
-                    MessageBox(hDlg, "Age must be between 12 and 100.", "Validation Error", MB_OK | MB_ICONWARNING);
+                char *ageEnd = NULL;
+                long parsedAge = strtol(ageStr, &ageEnd, 10);
+                if (ageStr[0] == '\\0' || ageEnd == ageStr || *ageEnd != '\\0' ||
+                    parsedAge < 12 || parsedAge > 100) {
+                    MessageBox(hDlg, "Age must be a whole number between 12 and 100.", "Validation Error", MB_OK | MB_ICONWARNING);
                     return TRUE;
                 }
+                int age = (int)parsedAge;
 
                 int gIdx = (int)SendMessage(g_dlgAdd.hComboGender, CB_GETCURSEL, 0, 0);
+                if (gIdx < 0 || gIdx > 2) {
+                    MessageBox(hDlg, "Please select a valid gender option.", "Validation Error", MB_OK | MB_ICONWARNING);
+                    return TRUE;
+                }
                 if (gIdx == 1) strcpy(gender, "Female");
                 else if (gIdx == 2) strcpy(gender, "Other");
                 else strcpy(gender, "Male");
 
                 int pIdx = (int)SendMessage(g_dlgAdd.hComboPlan, CB_GETCURSEL, 0, 0);
+                if (pIdx < 0 || pIdx > 3) {
+                    MessageBox(hDlg, "Please select a valid membership plan.", "Validation Error", MB_OK | MB_ICONWARNING);
+                    return TRUE;
+                }
                 PlanType plan = (PlanType)(pIdx + 1);
 
                 if (g_sys.memberCount >= MAX_MEMBERS) {
@@ -160,8 +171,15 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
                 m.lastPaymentDate = m.joinDate;
                 m.isActive = 1;
 
+                int previousCount = g_sys.memberCount;
+                int previousNextId = g_sys.nextMemberId;
                 g_sys.members[g_sys.memberCount++] = m;
-                saveMembers(&g_sys);
+                if (!saveMembers(&g_sys)) {
+                    g_sys.memberCount = previousCount;
+                    g_sys.nextMemberId = previousNextId;
+                    MessageBox(hDlg, "The member could not be saved. Please check the data folder and try again.", "Save Error", MB_OK | MB_ICONERROR);
+                    return TRUE;
+                }
 
                 char successMsg[128];
                 sprintf(successMsg, "Member registered successfully!\nGenerated Member ID: %d", m.id);
