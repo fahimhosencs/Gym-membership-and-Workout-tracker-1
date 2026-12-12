@@ -266,7 +266,10 @@ int main(void) {
             printf(" - Instant report export to text file\n");
             pauseScreen();
         } else if (choice == 4) {
-            saveAllData(&systemState);
+            if (!saveAllData(&systemState)) {
+                fprintf(stderr, "[-] One or more data files could not be saved. Please check the data folder.\n");
+                return EXIT_FAILURE;
+            }
             printf("\n[+] All gym records saved safely to disk.\n");
             printf("[*] Thank you for using Council of Kangs Gym Tracker! Goodbye.\n\n");
             break;
