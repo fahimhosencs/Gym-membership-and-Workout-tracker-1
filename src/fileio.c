@@ -675,6 +675,12 @@ bool saveMemberAndPaymentsAtomically(const GymSystem *sys) {
 
 /* Create backup of existing data files */
 bool createDataBackup(void) {
+    /* Never back up a partially written database while recovery is pending. */
+    if (!recoverPendingDatabaseTransaction()) {
+        printf("[-] Backup cancelled: pending database recovery could not be completed.\\n");
+        return false;
+    }
+
     bool membersOk = copyBinaryFile(MEMBERS_FILE, "data/members_backup.dat");
     bool workoutsOk = copyBinaryFile(WORKOUTS_FILE, "data/workouts_backup.dat");
     bool paymentsOk = copyBinaryFile(PAYMENTS_FILE, "data/payments_backup.dat");
