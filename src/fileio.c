@@ -2,6 +2,9 @@
 #include <sys/stat.h>
 #include <errno.h>
 #include <math.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #ifdef _WIN32
 #include <direct.h>
@@ -10,6 +13,17 @@
 #include <sys/types.h>
 #define CREATE_DIR(d) mkdir(d, 0755)
 #endif
+
+
+/* Replace a data file only after the complete temporary file has been flushed. */
+static bool replaceFileAtomically(const char *temporaryPath, const char *finalPath) {
+#ifdef _WIN32
+    return MoveFileExA(temporaryPath, finalPath,
+                       MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+    return rename(temporaryPath, finalPath) == 0;
+#endif
+}
 
 /* Initialize directory */
 void initFileStorage(void) {
@@ -24,7 +38,9 @@ bool saveMembers(const GymSystem *sys) {
     }
 
     initFileStorage();
-    FILE *fp = fopen(MEMBERS_FILE, "wb");
+    char temporaryPath[sizeof(MEMBERS_FILE) + 8];
+    snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", MEMBERS_FILE);
+    FILE *fp = fopen(temporaryPath, "wb");
     if (!fp) {
         printf("[-] Error opening %s for writing.\n", MEMBERS_FILE);
         return false;
@@ -38,9 +54,10 @@ bool saveMembers(const GymSystem *sys) {
              == (size_t)sys->memberCount;
     }
 
-    if (fclose(fp) != 0) {
-        ok = false;
-    }
+    if (fflush(fp) != 0) ok = false;
+    if (fclose(fp) != 0) ok = false;
+    if (ok) ok = replaceFileAtomically(temporaryPath, MEMBERS_FILE);
+    if (!ok) remove(temporaryPath);
     return ok;
 }
 
@@ -94,7 +111,9 @@ bool saveWorkouts(const GymSystem *sys) {
     }
 
     initFileStorage();
-    FILE *fp = fopen(WORKOUTS_FILE, "wb");
+    char temporaryPath[sizeof(WORKOUTS_FILE) + 8];
+    snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", WORKOUTS_FILE);
+    FILE *fp = fopen(temporaryPath, "wb");
     if (!fp) {
         printf("[-] Error opening %s for writing.\n", WORKOUTS_FILE);
         return false;
@@ -109,9 +128,10 @@ bool saveWorkouts(const GymSystem *sys) {
              == (size_t)sys->workoutCount;
     }
 
-    if (fclose(fp) != 0) {
-        ok = false;
-    }
+    if (fflush(fp) != 0) ok = false;
+    if (fclose(fp) != 0) ok = false;
+    if (ok) ok = replaceFileAtomically(temporaryPath, WORKOUTS_FILE);
+    if (!ok) remove(temporaryPath);
     return ok;
 }
 
@@ -166,7 +186,9 @@ bool savePayments(const GymSystem *sys) {
         sys->nextPaymentId <= 0) return false;
 
     initFileStorage();
-    FILE *fp = fopen(PAYMENTS_FILE, "wb");
+    char temporaryPath[sizeof(PAYMENTS_FILE) + 8];
+    snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", PAYMENTS_FILE);
+    FILE *fp = fopen(temporaryPath, "wb");
     if (!fp) return false;
 
     bool ok = fwrite(&sys->paymentCount, sizeof(int), 1, fp) == 1 &&
@@ -175,7 +197,10 @@ bool savePayments(const GymSystem *sys) {
         ok = fwrite(sys->payments, sizeof(PaymentRecord),
                     (size_t)sys->paymentCount, fp) == (size_t)sys->paymentCount;
     }
+    if (fflush(fp) != 0) ok = false;
     if (fclose(fp) != 0) ok = false;
+    if (ok) ok = replaceFileAtomically(temporaryPath, PAYMENTS_FILE);
+    if (!ok) remove(temporaryPath);
     return ok;
 }
 
