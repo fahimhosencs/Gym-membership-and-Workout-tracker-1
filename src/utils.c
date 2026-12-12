@@ -191,6 +191,34 @@ int getIntInput(const char *prompt, int minVal, int maxVal) {
     return value;
 }
 
+/* Read a menu choice. Press B to return to the previous menu. */
+int getMenuChoice(const char *prompt, int minVal, int maxVal) {
+    char buffer[64];
+    while (1) {
+        printf("%s", prompt);
+        if (!fgets(buffer, sizeof(buffer), stdin)) {
+            return -1;
+        }
+        trimWhitespace(buffer);
+        if (buffer[0] == 'b' || buffer[0] == 'B') {
+            if (buffer[1] == '\0') {
+                return -1;
+            }
+        }
+        if (buffer[0] == '\0') {
+            printf("Enter a menu number, or press B to go back.\n");
+            continue;
+        }
+        char *endptr;
+        long parsed = strtol(buffer, &endptr, 10);
+        if (*endptr != '\0' || parsed < minVal || parsed > maxVal) {
+            printf("Invalid choice. Enter %d-%d, or press B to go back.\n", minVal, maxVal);
+            continue;
+        }
+        return (int)parsed;
+    }
+}
+
 /* Safe double input with range check */
 double getDoubleInput(const char *prompt, double minVal, double maxVal) {
     char buffer[64];
