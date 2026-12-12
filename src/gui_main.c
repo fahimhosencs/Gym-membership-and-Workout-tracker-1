@@ -185,7 +185,7 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
 
                 Member m;
                 memset(&m, 0, sizeof(Member));
-                m.id = g_sys.nextMemberId++;
+                m.id = g_sys.nextMemberId;
                 strncpy(m.name, name, sizeof(m.name) - 1);
                 m.age = age;
                 strncpy(m.gender, gender, sizeof(m.gender) - 1);
@@ -201,10 +201,14 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
                 int previousCount = g_sys.memberCount;
                 int previousNextId = g_sys.nextMemberId;
                 g_sys.members[g_sys.memberCount++] = m;
-                if (!saveMembers(&g_sys)) {
+                g_sys.nextMemberId++;
+                if (!saveMembers(&g_sys) ||
+                    !addPaymentRecord(&g_sys, m.id, m.lastPaymentAmount,
+                                      m.lastPaymentDate, m.plan, "Initial membership payment")) {
                     g_sys.memberCount = previousCount;
                     g_sys.nextMemberId = previousNextId;
-                    MessageBox(hDlg, "The member could not be saved. Please check the data folder and try again.", "Save Error", MB_OK | MB_ICONERROR);
+                    saveMembers(&g_sys);
+                    MessageBox(hDlg, "The member and initial payment could not be saved. Registration was cancelled.", "Save Error", MB_OK | MB_ICONERROR);
                     return TRUE;
                 }
 
