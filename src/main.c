@@ -69,6 +69,7 @@ static void membershipPlansMenu(GymSystem *sys) {
             case 5: return;
         }
         if (navigationRequest == 2) return;
+        if (navigationRequest == 1) navigationRequest = 0;
     }
 }
 
@@ -98,6 +99,7 @@ static void workoutTrackerMenu(GymSystem *sys) {
             case 5: return;
         }
         if (navigationRequest == 2) return;
+        if (navigationRequest == 1) navigationRequest = 0;
     }
 }
 
@@ -163,6 +165,7 @@ static void memberPortalMenu(GymSystem *sys) {
             case 6:
                 return;
         }
+        if (navigationRequest == 2) return;
         if (navigationRequest == 1) navigationRequest = 0;
     }
 }
