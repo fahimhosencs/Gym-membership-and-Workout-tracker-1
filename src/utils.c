@@ -106,11 +106,20 @@ void clearScreen(void) {
 #endif
 }
 
-/* Pause until Enter is pressed */
+/* Navigation request shared by console screens. */
+int navigationRequest = 0;
+
+/* Enter continues, B returns, and M opens the main menu. */
 void pauseScreen(void) {
-    printf("\nPress [Enter] to continue...");
-    int ch;
-    while ((ch = getchar()) != '\n' && ch != EOF);
+    char input[32];
+    printf("\n[Enter] Continue | [B] Back | [M] Main Menu: ");
+    if (!fgets(input, sizeof(input), stdin)) return;
+    trimWhitespace(input);
+    if (strcmp(input, "b") == 0 || strcmp(input, "B") == 0) {
+        navigationRequest = 1;
+    } else if (strcmp(input, "m") == 0 || strcmp(input, "M") == 0) {
+        navigationRequest = 2;
+    }
 }
 
 /* Trim leading and trailing whitespace */
@@ -200,11 +209,8 @@ int getMenuChoice(const char *prompt, int minVal, int maxVal) {
             return -1;
         }
         trimWhitespace(buffer);
-        if (buffer[0] == 'b' || buffer[0] == 'B') {
-            if (buffer[1] == '\0') {
-                return -1;
-            }
-        }
+        if ((buffer[0] == 'b' || buffer[0] == 'B') && buffer[1] == '\0') return -1;
+        if ((buffer[0] == 'm' || buffer[0] == 'M') && buffer[1] == '\0') return -2;
         if (buffer[0] == '\0') {
             printf("Enter a menu number, or press B to go back.\n");
             continue;
@@ -212,7 +218,7 @@ int getMenuChoice(const char *prompt, int minVal, int maxVal) {
         char *endptr;
         long parsed = strtol(buffer, &endptr, 10);
         if (*endptr != '\0' || parsed < minVal || parsed > maxVal) {
-            printf("Invalid choice. Enter %d-%d, or press B to go back.\n", minVal, maxVal);
+            printf("Invalid choice. Enter %d-%d, B for Back, or M for Main Menu.\n", minVal, maxVal);
             continue;
         }
         return (int)parsed;
