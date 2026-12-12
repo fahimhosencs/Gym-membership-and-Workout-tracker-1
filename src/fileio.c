@@ -3,6 +3,58 @@
 #include <sys/stat.h>
 #include <errno.h>
 #include <math.h>
+#include <stdint.h>
+
+#define DATA_FILE_VERSION 1U
+static const char DATA_FILE_MAGIC[8] = {'G','Y','M','D','A','T','A','1'};
+
+typedef struct {
+    char magic[8];
+    uint32_t version;
+    uint32_t recordSize;
+    int32_t count;
+    int32_t nextId;
+} DataFileHeader;
+
+static bool writeDataHeader(FILE *fp, size_t recordSize, int count, int nextId) {
+    DataFileHeader header;
+    memset(&header, 0, sizeof(header));
+    memcpy(header.magic, DATA_FILE_MAGIC, sizeof(header.magic));
+    header.version = DATA_FILE_VERSION;
+    header.recordSize = (uint32_t)recordSize;
+    header.count = (int32_t)count;
+    header.nextId = (int32_t)nextId;
+    return fwrite(&header, sizeof(header), 1, fp) == 1;
+}
+
+/* Accept the previous count/nextId header for backward-compatible migration. */
+static bool readDataHeader(FILE *fp, size_t expectedRecordSize,
+                           int maxCount, int *count, int *nextId) {
+    DataFileHeader header;
+    unsigned char prefix[8];
+    size_t got = fread(prefix, 1, sizeof(prefix), fp);
+    if (got != sizeof(prefix)) return false;
+
+    if (memcmp(prefix, DATA_FILE_MAGIC, sizeof(prefix)) == 0) {
+        memcpy(header.magic, prefix, sizeof(prefix));
+        if (fread((unsigned char *)&header + sizeof(prefix), 1,
+                  sizeof(header) - sizeof(prefix), fp) !=
+            sizeof(header) - sizeof(prefix)) return false;
+        if (header.version != DATA_FILE_VERSION ||
+            header.recordSize != expectedRecordSize ||
+            header.count < 0 || header.count > maxCount ||
+            header.nextId <= 0) return false;
+        *count = (int)header.count;
+        *nextId = (int)header.nextId;
+        return true;
+    }
+
+    if (fseek(fp, 0, SEEK_SET) != 0) return false;
+    return fread(count, sizeof(int), 1, fp) == 1 &&
+           fread(nextId, sizeof(int), 1, fp) == 1 &&
+           *count >= 0 && *count <= maxCount && *nextId > 0;
+}
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -47,8 +99,7 @@ bool saveMembers(const GymSystem *sys) {
         return false;
     }
 
-    bool ok = fwrite(&sys->memberCount, sizeof(int), 1, fp) == 1 &&
-              fwrite(&sys->nextMemberId, sizeof(int), 1, fp) == 1;
+    bool ok = writeDataHeader(fp, sizeof(Member), sys->memberCount, sys->nextMemberId);
 
     if (ok && sys->memberCount > 0) {
         ok = fwrite(sys->members, sizeof(Member), (size_t)sys->memberCount, fp)
@@ -77,10 +128,7 @@ bool loadMembers(GymSystem *sys) {
 
     int count = 0;
     int nextId = 1001;
-    bool ok = fread(&count, sizeof(int), 1, fp) == 1 &&
-              fread(&nextId, sizeof(int), 1, fp) == 1 &&
-              count >= 0 && count <= MAX_MEMBERS &&
-              nextId > 0;
+    bool ok = readDataHeader(fp, sizeof(Member), MAX_MEMBERS, &count, &nextId);
 
     if (ok && count > 0) {
         ok = fread(sys->members, sizeof(Member), (size_t)count, fp)
@@ -121,8 +169,7 @@ bool saveWorkouts(const GymSystem *sys) {
         return false;
     }
 
-    bool ok = fwrite(&sys->workoutCount, sizeof(int), 1, fp) == 1 &&
-              fwrite(&sys->nextWorkoutId, sizeof(int), 1, fp) == 1;
+    bool ok = writeDataHeader(fp, sizeof(WorkoutLog), sys->workoutCount, sys->nextWorkoutId);
 
     if (ok && sys->workoutCount > 0) {
         ok = fwrite(sys->workouts, sizeof(WorkoutLog),
@@ -152,10 +199,7 @@ bool loadWorkouts(GymSystem *sys) {
 
     int count = 0;
     int nextId = 5001;
-    bool ok = fread(&count, sizeof(int), 1, fp) == 1 &&
-              fread(&nextId, sizeof(int), 1, fp) == 1 &&
-              count >= 0 && count <= MAX_WORKOUTS &&
-              nextId > 0;
+    bool ok = readDataHeader(fp, sizeof(WorkoutLog), MAX_WORKOUTS, &count, &nextId);
 
     if (ok && count > 0) {
         ok = fread(sys->workouts, sizeof(WorkoutLog), (size_t)count, fp)
@@ -208,8 +252,7 @@ bool savePayments(const GymSystem *sys) {
     FILE *fp = fopen(temporaryPath, "wb");
     if (!fp) return false;
 
-    bool ok = fwrite(&sys->paymentCount, sizeof(int), 1, fp) == 1 &&
-              fwrite(&sys->nextPaymentId, sizeof(int), 1, fp) == 1;
+    bool ok = writeDataHeader(fp, sizeof(PaymentRecord), sys->paymentCount, sys->nextPaymentId);
     if (ok && sys->paymentCount > 0) {
         ok = fwrite(sys->payments, sizeof(PaymentRecord),
                     (size_t)sys->paymentCount, fp) == (size_t)sys->paymentCount;
@@ -251,9 +294,7 @@ bool loadPayments(GymSystem *sys) {
 
     int count = 0;
     int nextId = 1;
-    bool ok = fread(&count, sizeof(int), 1, fp) == 1 &&
-              fread(&nextId, sizeof(int), 1, fp) == 1 &&
-              count >= 0 && count <= MAX_PAYMENTS && nextId > 0;
+    bool ok = readDataHeader(fp, sizeof(PaymentRecord), MAX_PAYMENTS, &count, &nextId);
     if (ok && count > 0) {
         ok = fread(sys->payments, sizeof(PaymentRecord), (size_t)count, fp)
              == (size_t)count;
