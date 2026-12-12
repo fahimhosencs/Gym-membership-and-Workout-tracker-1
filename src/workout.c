@@ -300,6 +300,7 @@ void deleteWorkoutLogUI(GymSystem *sys) {
     printf("\nAre you sure you want to delete this workout log?\n 1. Yes\n 2. Cancel\n");
     int confirm = getIntInput("Choice (1-2): ", 1, 2);
     if (confirm == 1) {
+        WorkoutLog removedEntry = sys->workouts[foundIdx];
         for (int i = foundIdx; i < sys->workoutCount - 1; i++) {
             sys->workouts[i] = sys->workouts[i + 1];
         }
@@ -309,7 +310,7 @@ void deleteWorkoutLogUI(GymSystem *sys) {
             for (int i = sys->workoutCount; i > foundIdx; i--) {
                 sys->workouts[i] = sys->workouts[i - 1];
             }
-            sys->workouts[foundIdx].workoutId = logId;
+            sys->workouts[foundIdx] = removedEntry;
             sys->workoutCount++;
             printf("\n[-] Could not save deletion. The workout record was restored.\n");
         } else {
