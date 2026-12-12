@@ -960,10 +960,12 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                     m->lastPaymentAmount = fee;
                     m->lastPaymentDate = today;
 
-                    if (!saveMembers(&g_sys) ||
-                        !addPaymentRecord(&g_sys, m->id, fee, today, selectedPlan, "Membership renewal")) {
+                    /* addPaymentRecord persists the updated member and payment ledger
+                       together through the recovery journal. Do not save the member first:
+                       that could leave a renewed membership without its payment record if
+                       the application exits before the ledger transaction begins. */
+                    if (!addPaymentRecord(&g_sys, m->id, fee, today, selectedPlan, "Membership renewal")) {
                         *m = previousMember;
-                        saveMembers(&g_sys);
                         MessageBox(hWnd, "Could not save the renewal and payment. Previous membership details were restored.", "Save Error", MB_OK | MB_ICONERROR);
                         break;
                     }
