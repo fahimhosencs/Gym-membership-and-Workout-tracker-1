@@ -1232,8 +1232,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     }
 
     if (!loadAllData(&g_sys)) {
-        MessageBox(NULL, "Some saved data could not be loaded. Please check the data files.",
-                   "Data Warning", MB_OK | MB_ICONWARNING);
+        MessageBox(NULL, "Saved database files are damaged or incomplete. The application will close to protect existing data. Restore a backup before continuing.",
+                   "Database Error", MB_OK | MB_ICONERROR);
+        return 1;
     }
 
     WNDCLASSEX wc;
