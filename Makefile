@@ -11,34 +11,52 @@ ifeq ($(OS),Windows_NT)
     TARGET_GUI = gym_tracker_gui.exe
     GUI_LIBS = -mwindows -lcomctl32 -lgdi32
     MKDIR = if not exist $(1) mkdir $(1)
+    COPY = copy /Y
     RM = del /Q /F
+    ALL_TARGETS = $(TARGET_CLI) $(TARGET_GUI)
 else
     TARGET_CLI = gym_tracker
     TARGET_GUI = gym_tracker_gui
-    GUI_LIBS = 
+    GUI_LIBS =
     MKDIR = mkdir -p $(1)
+    COPY = cp
     RM = rm -f
+    # The GUI uses Win32 APIs and is intentionally Windows-only.
+    ALL_TARGETS = $(TARGET_CLI)
 endif
 
-all: setup $(TARGET_CLI) $(TARGET_GUI)
+.PHONY: all setup run run-cli run-gui clean
+
+all: setup $(ALL_TARGETS)
 
 setup:
-	@$(call MKDIR, $(BIN_DIR))
-	@$(call MKDIR, $(DATA_DIR))
+	@$(call MKDIR,$(BIN_DIR))
+	@$(call MKDIR,$(DATA_DIR))
 
-$(TARGET_CLI): $(CLI_SRC)
-	$(CC) $(CFLAGS) $(CLI_SRC) -o $(TARGET_CLI)
-	@copy /Y $(TARGET_CLI) $(BIN_DIR)\$(TARGET_CLI) >nul 2>&1 || true
+$(TARGET_CLI): $(CLI_SRC) | setup
+	$(CC) $(CFLAGS) $(CLI_SRC) -o $@
+	$(COPY) $@ $(BIN_DIR)/$@
 
-$(TARGET_GUI): $(GUI_SRC)
-	$(CC) $(CFLAGS) $(GUI_SRC) $(GUI_LIBS) -o $(TARGET_GUI)
-	@copy /Y $(TARGET_GUI) $(BIN_DIR)\$(TARGET_GUI) >nul 2>&1 || true
+ifeq ($(OS),Windows_NT)
+$(TARGET_GUI): $(GUI_SRC) | setup
+	$(CC) $(CFLAGS) $(GUI_SRC) $(GUI_LIBS) -o $@
+	$(COPY) $@ $(BIN_DIR)/$@
+endif
 
-run: $(TARGET_GUI)
-	./$(TARGET_GUI)
+run: run-cli
 
 run-cli: $(TARGET_CLI)
-	./$(TARGET_CLI)
+	./$(BIN_DIR)/$(TARGET_CLI)
+
+ifeq ($(OS),Windows_NT)
+run-gui: $(TARGET_GUI)
+	./$(BIN_DIR)/$(TARGET_GUI)
+else
+run-gui:
+	@echo "The Win32 GUI can only be built on Windows with MinGW-w64."
+	@exit 1
+endif
 
 clean:
 	$(RM) $(TARGET_CLI) $(TARGET_GUI)
+	$(RM) $(BIN_DIR)/$(TARGET_CLI) $(BIN_DIR)/$(TARGET_GUI)
