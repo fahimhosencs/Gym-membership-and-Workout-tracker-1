@@ -6,6 +6,7 @@
 #include <string.h>
 #include <errno.h>
 #include <math.h>
+#include <ctype.h>
 
 #include "common.h"
 #include "fileio.h"
@@ -15,6 +16,16 @@
 #include "reports.h"
 #include "auth.h"
 #include "utils.h"
+
+static bool guiExerciseNamesEqual(const char *left, const char *right) {
+    if (!left || !right) return false;
+    while (*left && *right) {
+        if (tolower((unsigned char)*left) != tolower((unsigned char)*right)) return false;
+        ++left;
+        ++right;
+    }
+    return *left == '\0' && *right == '\0';
+}
 
 /* Control IDs */
 #define ID_TAB_CONTROL          1001
@@ -360,7 +371,7 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
 
         int foundIdx = -1;
         for (int k = 0; k < distinctCount; k++) {
-            if (strcasecmp(uniqueExercises[k], w->exerciseName) == 0) {
+            if (guiExerciseNamesEqual(uniqueExercises[k], w->exerciseName)) {
                 foundIdx = k;
                 break;
             }
