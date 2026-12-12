@@ -60,10 +60,7 @@ teamkangs/
 |   ├── workouts.dat
 |   ├── payments.dat
 |   ├── admin_pass.dat
-|   ├── members_backup.dat
-|   ├── workouts_backup.dat
-|   └── payments_backup.dat
-|   └── payments_backup.dat
+|   └── database_backup.dat
 |
 ├── include/
 |   ├── common.h
@@ -187,8 +184,9 @@ The application includes four membership plans:
 - View a summary of gym activity.
 - Export a gym summary to `gym_summary_report.txt`.
 - Export an individual member report to `member_report_<id>.txt`.
-- Store a separate payment transaction history, including initial fees, renewals, and manual payments.
-- Use versioned binary data headers while retaining compatibility with the previous file format.\n- Create backups of member, workout, and payment data.
+- Store a separate payment transaction history, including initial fees, renewals, and manual payments. The in-memory ledger supports up to 5,000 payment records; when full, new payments are rejected safely rather than overwriting history.
+- Use versioned binary data headers while retaining compatibility with the previous file format.
+- Create a single atomic backup archive at `data/database_backup.dat`. It contains members, workouts, and payments together, so a failed backup does not publish a mixture of old and new backup files.
 
 ## Notes
 
