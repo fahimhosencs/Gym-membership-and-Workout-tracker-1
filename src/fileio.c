@@ -234,7 +234,9 @@ bool loadPayments(GymSystem *sys) {
 
         for (int i = 0; i < sys->memberCount && sys->paymentCount < MAX_PAYMENTS; ++i) {
             const Member *m = &sys->members[i];
-            if (m->lastPaymentAmount <= 0.0 || !isfinite(m->lastPaymentAmount)) continue;
+            if (m->lastPaymentAmount <= 0.0 || !isfinite(m->lastPaymentAmount) ||
+                !isValidDate(m->lastPaymentDate) ||
+                m->plan < PLAN_MONTHLY || m->plan > PLAN_YEARLY) continue;
             PaymentRecord *p = &sys->payments[sys->paymentCount++];
             memset(p, 0, sizeof(*p));
             p->paymentId = sys->nextPaymentId++;
@@ -257,13 +259,23 @@ bool loadPayments(GymSystem *sys) {
              == (size_t)count;
     }
     if (ok) {
+        int maxPaymentId = 0;
         for (int i = 0; i < count; ++i) {
             const PaymentRecord *p = &sys->payments[i];
             if (!validPaymentRecord(p)) {
                 ok = false;
                 break;
             }
+            if (p->paymentId > maxPaymentId) maxPaymentId = p->paymentId;
+            for (int j = 0; j < i; ++j) {
+                if (sys->payments[j].paymentId == p->paymentId) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (!ok) break;
         }
+        if (nextId <= maxPaymentId) ok = false;
     }
     if (ferror(fp) || fgetc(fp) != EOF || ferror(fp)) ok = false;
     if (fclose(fp) != 0) ok = false;
