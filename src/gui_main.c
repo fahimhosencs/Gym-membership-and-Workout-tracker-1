@@ -834,7 +834,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 hWnd, NULL, g_hInstance, NULL
             );
 
-            g_hBtnBackup = CreateWindow("Button", "Create Database Backup Now (members_backup.dat)", WS_CHILD | BS_DEFPUSHBUTTON, 35, 410, 400, 36, hWnd, (HMENU)ID_BTN_CREATE_BACKUP, g_hInstance, NULL);
+            g_hBtnBackup = CreateWindow("Button", "Create Atomic Database Backup", WS_CHILD | BS_DEFPUSHBUTTON, 35, 410, 400, 36, hWnd, (HMENU)ID_BTN_CREATE_BACKUP, g_hInstance, NULL);
 
             /* Apply Segoe UI Font to all relevant handles */
             HWND allControls[] = {
