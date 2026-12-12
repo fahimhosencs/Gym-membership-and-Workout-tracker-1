@@ -4,7 +4,9 @@
 #include "common.h"
 
 /* Admin authentication functions */
-void initAdminPassword(void);
+bool initAdminPassword(void);
+bool setupAdminPassword(void);
+bool setAdminPassword(const char *password);
 bool verifyAdminPassword(const char *inputPassword);
 bool changeAdminPassword(void);
 bool promptAdminLogin(void);
