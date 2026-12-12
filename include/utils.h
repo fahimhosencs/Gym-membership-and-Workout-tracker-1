@@ -19,6 +19,7 @@ void pauseScreen(void);
 void trimWhitespace(char *str);
 bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty);
 int getIntInput(const char *prompt, int minVal, int maxVal);
+int getMenuChoice(const char *prompt, int minVal, int maxVal);
 double getDoubleInput(const char *prompt, double minVal, double maxVal);
 bool getDateInput(const char *prompt, Date *outDate);
 void getPasswordInput(const char *prompt, char *dest, int maxLen);
