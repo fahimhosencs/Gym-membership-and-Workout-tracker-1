@@ -9,6 +9,7 @@
 
 #define MAX_MEMBERS 500
 #define MAX_WORKOUTS 2000
+#define MAX_PAYMENTS 5000
 #define MAX_NAME_LEN 64
 #define MAX_PHONE_LEN 20
 #define MAX_ADDR_LEN 100
@@ -16,6 +17,7 @@
 #define ADMIN_PASS_FILE "data/admin_pass.dat"
 #define MEMBERS_FILE "data/members.dat"
 #define WORKOUTS_FILE "data/workouts.dat"
+#define PAYMENTS_FILE "data/payments.dat"
 
 /* Date Structure */
 typedef struct {
@@ -60,6 +62,16 @@ typedef struct {
     Date date;
 } WorkoutLog;
 
+/* Payment transaction record; separate file keeps legacy Member layout compatible. */
+typedef struct {
+    int paymentId;
+    int memberId;
+    double amount;
+    Date date;
+    PlanType plan;
+    char note[48];
+} PaymentRecord;
+
 /* System Context Structure */
 typedef struct {
     Member members[MAX_MEMBERS];
@@ -68,6 +80,9 @@ typedef struct {
     int workoutCount;
     int nextMemberId;
     int nextWorkoutId;
+    PaymentRecord payments[MAX_PAYMENTS];
+    int paymentCount;
+    int nextPaymentId;
 } GymSystem;
 
 #endif /* COMMON_H */
