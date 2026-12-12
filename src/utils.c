@@ -111,7 +111,7 @@ int navigationRequest = 0;
 
 /* Display a separate navigation section for every result screen. */
 void printNavigationOptions(void) {
-    printf("\n--- Navigation ---\\n 0. Previous Section\\n 9. Return to Main Menu\\n");
+    printf("\n--- Navigation ---\n 0. Previous Section\n 9. Return to Main Menu\n");
 }
 
 /* Enter continues, 0/B returns, and 9/M opens the main menu. */
