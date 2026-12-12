@@ -114,8 +114,7 @@ void addMemberUI(GymSystem *sys) {
     sys->memberCount++;
     sys->nextMemberId++;
 
-    if (!saveMembers(sys) ||
-        !addPaymentRecord(sys, newMember.id, newMember.lastPaymentAmount,
+    if (!addPaymentRecord(sys, newMember.id, newMember.lastPaymentAmount,
                           newMember.lastPaymentDate, newMember.plan, "Initial membership payment")) {
         sys->memberCount--;
         sys->nextMemberId--;
