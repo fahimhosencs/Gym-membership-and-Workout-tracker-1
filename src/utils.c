@@ -1,5 +1,7 @@
 #include "utils.h"
 #include <ctype.h>
+#include <errno.h>
+#include <math.h>
 
 #ifdef _WIN32
 #include <conio.h>
@@ -157,6 +159,12 @@ bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty)
         if (!fgets(buffer, sizeof(buffer), stdin)) {
             return false;
         }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Error: Input is too long. Please try again.\n");
+            continue;
+        }
         trimWhitespace(buffer);
         if (strlen(buffer) == 0) {
             if (allowEmpty) {
@@ -183,6 +191,12 @@ int getIntInput(const char *prompt, int minVal, int maxVal) {
     while (1) {
         printf("%s", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
+            return minVal;
+        }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Error: Input is too long. Please try again.\n");
             continue;
         }
         trimWhitespace(buffer);
@@ -191,8 +205,9 @@ int getIntInput(const char *prompt, int minVal, int maxVal) {
             continue;
         }
         char *endptr;
+        errno = 0;
         long parsed = strtol(buffer, &endptr, 10);
-        if (*endptr != '\0') {
+        if (endptr == buffer || errno == ERANGE || *endptr != '\0') {
             printf("Error: Invalid numeric input. Please enter digits only.\n");
             continue;
         }
@@ -246,8 +261,9 @@ double getDoubleInput(const char *prompt, double minVal, double maxVal) {
             continue;
         }
         char *endptr;
+        errno = 0;
         value = strtod(buffer, &endptr);
-        if (*endptr != '\0') {
+        if (endptr == buffer || errno == ERANGE || *endptr != '\0' || !isfinite(value)) {
             printf("Error: Invalid numeric input. Please enter a valid decimal number.\n");
             continue;
         }
@@ -273,16 +289,19 @@ bool getDateInput(const char *prompt, Date *outDate) {
             *outDate = getCurrentDate();
             return true;
         }
-        int y, m, d;
-        if (sscanf(buffer, "%d-%d-%d", &y, &m, &d) == 3) {
+        int y, m, d, consumed = 0;
+        if (sscanf(buffer, "%d-%d-%d%n", &y, &m, &d, &consumed) == 3 &&
+            buffer[consumed] == '\0') {
             Date temp = { d, m, y };
             if (isValidDate(temp)) {
                 *outDate = temp;
                 return true;
             }
         }
-        /* Also allow DD/MM/YYYY */
-        if (sscanf(buffer, "%d/%d/%d", &d, &m, &y) == 3) {
+        /* Also allow DD/MM/YYYY, but reject trailing characters. */
+        consumed = 0;
+        if (sscanf(buffer, "%d/%d/%d%n", &d, &m, &y, &consumed) == 3 &&
+            buffer[consumed] == '\0') {
             Date temp = { d, m, y };
             if (isValidDate(temp)) {
                 *outDate = temp;
@@ -295,6 +314,8 @@ bool getDateInput(const char *prompt, Date *outDate) {
 
 /* Masked password reader */
 void getPasswordInput(const char *prompt, char *dest, int maxLen) {
+    if (!dest || maxLen <= 0) return;
+    dest[0] = '\0';
     printf("%s", prompt);
     int idx = 0;
 #ifdef _WIN32
@@ -315,7 +336,13 @@ void getPasswordInput(const char *prompt, char *dest, int maxLen) {
 #else
     /* Fallback for non-windows */
     if (fgets(dest, maxLen, stdin)) {
-        trimWhitespace(dest);
+        if (!strchr(dest, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            dest[0] = '\0';
+        } else {
+            trimWhitespace(dest);
+        }
     }
 #endif
 }
