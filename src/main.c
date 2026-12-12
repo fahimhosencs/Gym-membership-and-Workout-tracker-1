@@ -34,6 +34,7 @@ static void memberManagementMenu(GymSystem *sys) {
             case 5: deleteMemberUI(sys); break;
             case 6: return;
         }
+        if (navigationRequest == 2) return;
     }
 }
 
@@ -66,6 +67,7 @@ static void membershipPlansMenu(GymSystem *sys) {
             case 4: recordPaymentUI(sys); break;
             case 5: return;
         }
+        if (navigationRequest == 2) return;
     }
 }
 
@@ -94,6 +96,7 @@ static void workoutTrackerMenu(GymSystem *sys) {
             case 4: deleteWorkoutLogUI(sys); break;
             case 5: return;
         }
+        if (navigationRequest == 2) return;
     }
 }
 
