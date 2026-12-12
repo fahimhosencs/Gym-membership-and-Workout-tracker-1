@@ -154,6 +154,7 @@ void trimWhitespace(char *str) {
 /* Safe string input with trim and length validation */
 bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty) {
     char buffer[256];
+    if (!dest || maxLen <= 0) return false;
     while (1) {
         printf("%s", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
@@ -229,6 +230,12 @@ int getMenuChoice(const char *prompt, int minVal, int maxVal) {
         if (!fgets(buffer, sizeof(buffer), stdin)) {
             return -1;
         }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Invalid choice. Input is too long.\\n");
+            continue;
+        }
         trimWhitespace(buffer);
         if ((buffer[0] == 'b' || buffer[0] == 'B' || buffer[0] == '0') && buffer[1] == '\0') return -1;
         if ((buffer[0] == 'm' || buffer[0] == 'M' || buffer[0] == '9') && buffer[1] == '\0') return -2;
@@ -237,8 +244,10 @@ int getMenuChoice(const char *prompt, int minVal, int maxVal) {
             continue;
         }
         char *endptr;
+        errno = 0;
         long parsed = strtol(buffer, &endptr, 10);
-        if (*endptr != '\0' || parsed < minVal || parsed > maxVal) {
+        if (endptr == buffer || errno == ERANGE || *endptr != '\0' ||
+            parsed < minVal || parsed > maxVal) {
             printf("Invalid choice. Enter %d-%d, 0 for Previous Section, or 9 for Main Menu.\n", minVal, maxVal);
             continue;
         }
@@ -253,6 +262,12 @@ double getDoubleInput(const char *prompt, double minVal, double maxVal) {
     while (1) {
         printf("%s", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
+            return minVal;
+        }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Error: Input is too long. Please try again.\\n");
             continue;
         }
         trimWhitespace(buffer);
@@ -279,10 +294,17 @@ double getDoubleInput(const char *prompt, double minVal, double maxVal) {
 /* Safe Date input in YYYY-MM-DD or DD-MM-YYYY format */
 bool getDateInput(const char *prompt, Date *outDate) {
     char buffer[64];
+    if (!outDate) return false;
     while (1) {
         printf("%s (YYYY-MM-DD, or leave blank for today): ", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
             return false;
+        }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Error: Date input is too long.\\n");
+            continue;
         }
         trimWhitespace(buffer);
         if (strlen(buffer) == 0) {
