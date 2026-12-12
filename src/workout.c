@@ -124,7 +124,8 @@ void viewWorkoutHistoryUI(const GymSystem *sys, int memberId) {
     printf(" 4. Back to Menu\n");
     printf("--------------------------------------------------\n");
 
-    int filterOpt = getIntInput("Select Option (1-4): ", 1, 4);
+    int filterOpt = getIntInput("Select Option (1-4): ", 1, 4);    int filterOpt = getMenuChoice("Select Option (1-4) — B to go back: ", 1, 4);
+    if (filterOpt == -1) return;
     if (filterOpt == 4) return;
 
     Date filterDate = {0};
