@@ -888,8 +888,14 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                     char confirmMsg[128];
                     sprintf(confirmMsg, "Are you sure you want to delete member '%s' (ID %d)?", m->name, m->id);
                     if (MessageBox(hWnd, confirmMsg, "Confirm Deletion", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                        int previousActiveState = m->isActive;
                         m->isActive = 0;
-                        saveMembers(&g_sys);
+                        if (!saveMembers(&g_sys)) {
+                            m->isActive = previousActiveState;
+                            MessageBox(hWnd, "Could not save the member status change. The previous status was restored.",
+                                       "Save Error", MB_OK | MB_ICONERROR);
+                            break;
+                        }
                         populateMembersList();
                         refreshMemberCombos();
                         updateReportsText();
