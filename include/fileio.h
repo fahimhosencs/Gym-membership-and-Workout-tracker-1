@@ -15,5 +15,6 @@ bool savePayments(const GymSystem *sys);
 bool saveMemberAndPaymentsAtomically(const GymSystem *sys);
 bool loadPayments(GymSystem *sys);
 bool createDataBackup(void);
+bool restoreDataBackup(GymSystem *sys);
 
 #endif /* FILEIO_H */
