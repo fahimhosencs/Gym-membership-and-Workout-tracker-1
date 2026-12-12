@@ -677,7 +677,7 @@ bool saveMemberAndPaymentsAtomically(const GymSystem *sys) {
 bool createDataBackup(void) {
     /* Never back up a partially written database while recovery is pending. */
     if (!recoverPendingDatabaseTransaction()) {
-        printf("[-] Backup cancelled: pending database recovery could not be completed.\\n");
+        printf("[-] Backup cancelled: pending database recovery could not be completed.\n");
         return false;
     }
 
