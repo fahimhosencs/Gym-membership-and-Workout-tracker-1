@@ -817,7 +817,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 "3. Mustakim Billah Mezba (Student ID: 41250202824)\r\n"
                 "   -> Workout Tracking, Personal Best (PR) Engine & Reporting\r\n"
                 "------------------------------------------------------------------------\r\n"
-                "Data Files: members.dat, workouts.dat, admin_pass.dat",
+                "Data Files: members.dat, workouts.dat, payments.dat, admin_pass.dat",
                 WS_CHILD, 35, 160, 700, 220,
                 hWnd, NULL, g_hInstance, NULL
             );
