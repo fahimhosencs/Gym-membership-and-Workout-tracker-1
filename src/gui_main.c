@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <math.h>
 
 #include "common.h"
 #include "fileio.h"
@@ -78,6 +80,31 @@ static HWND g_hEditReports, g_hBtnExportSummary, g_hBtnExportMember;
 
 /* Tab 4: About & Team */
 static HWND g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup;
+
+/* Parse GUI numeric fields strictly; reject blanks, junk, overflow and NaN/Inf. */
+static bool parseIntField(const char *text, int minValue, int maxValue, int *out) {
+    char *end = NULL;
+    long value;
+    if (!text || !out || text[0] == '\0') return false;
+    errno = 0;
+    value = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || errno == ERANGE ||
+        value < minValue || value > maxValue) return false;
+    *out = (int)value;
+    return true;
+}
+
+static bool parseDoubleField(const char *text, double minValue, double maxValue, double *out) {
+    char *end = NULL;
+    double value;
+    if (!text || !out || text[0] == '\0') return false;
+    errno = 0;
+    value = strtod(text, &end);
+    if (end == text || *end != '\0' || errno == ERANGE || !isfinite(value) ||
+        value < minValue || value > maxValue) return false;
+    *out = value;
+    return true;
+}
 
 /* Forward Declarations */
 static void populateMembersList(void);
@@ -892,6 +919,10 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                     if (!m) break;
 
                     int planIdx = (int)SendMessage(g_hComboPlans, CB_GETCURSEL, 0, 0);
+                    if (planIdx < 0 || planIdx > 3) {
+                        MessageBox(hWnd, "Please select a valid membership plan.", "Validation Error", MB_OK | MB_ICONWARNING);
+                        break;
+                    }
                     PlanType selectedPlan = (PlanType)(planIdx + 1);
 
                     Date today = getCurrentDate();
@@ -899,12 +930,17 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                     Date newExpiry = calculateExpiryDate(newStartDate, selectedPlan);
                     double fee = getPlanFee(selectedPlan);
 
+                    Member previousMember = *m;
                     m->plan = selectedPlan;
                     m->expiryDate = newExpiry;
                     m->lastPaymentAmount = fee;
                     m->lastPaymentDate = today;
 
-                    saveMembers(&g_sys);
+                    if (!saveMembers(&g_sys)) {
+                        *m = previousMember;
+                        MessageBox(hWnd, "Could not save the membership renewal. No changes were kept.", "Save Error", MB_OK | MB_ICONERROR);
+                        break;
+                    }
                     populateMembersList();
                     updateReportsText();
 
@@ -942,21 +978,26 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
                     WorkoutLog w;
                     memset(&w, 0, sizeof(WorkoutLog));
-                    w.workoutId = g_sys.nextWorkoutId++;
+                    w.workoutId = g_sys.nextWorkoutId;
                     w.memberId = memId;
                     strncpy(w.exerciseName, ex, sizeof(w.exerciseName) - 1);
-                    w.sets = atoi(setsBuf);
-                    w.reps = atoi(repsBuf);
-                    w.weight = atof(wtBuf);
-                    w.duration = atoi(durBuf);
+                    if (!parseIntField(setsBuf, 1, 50, &w.sets) ||
+                        !parseIntField(repsBuf, 1, 500, &w.reps) ||
+                        !parseDoubleField(wtBuf, 0.0, 1000.0, &w.weight) ||
+                        !parseIntField(durBuf, 1, 600, &w.duration)) {
+                        MessageBox(hWnd, "Enter valid values: sets 1-50, reps 1-500, weight 0-1000 kg, duration 1-600 minutes.", "Validation Error", MB_OK | MB_ICONWARNING);
+                        break;
+                    }
                     w.date = getCurrentDate();
 
-                    if (w.sets <= 0) w.sets = 3;
-                    if (w.reps <= 0) w.reps = 10;
-                    if (w.duration <= 0) w.duration = 45;
-
                     g_sys.workouts[g_sys.workoutCount++] = w;
-                    saveWorkouts(&g_sys);
+                    g_sys.nextWorkoutId++;
+                    if (!saveWorkouts(&g_sys)) {
+                        g_sys.workoutCount--;
+                        g_sys.nextWorkoutId--;
+                        MessageBox(hWnd, "Could not save the workout. No record was added.", "Save Error", MB_OK | MB_ICONERROR);
+                        break;
+                    }
 
                     populateWorkoutsList(0);
                     updateReportsText();
