@@ -563,7 +563,6 @@ static void updateReportsText(void) {
     for (int i = 0; i < g_sys.memberCount; i++) {
         if (!g_sys.members[i].isActive) continue;
         totalMembers++;
-        totalRevenue += g_sys.members[i].lastPaymentAmount;
 
         MembershipStatus st = getMembershipStatus(g_sys.members[i].expiryDate);
         if (st == STATUS_ACTIVE) activeMembers++;
@@ -573,6 +572,10 @@ static void updateReportsText(void) {
         if (g_sys.members[i].plan >= 1 && g_sys.members[i].plan <= 4) {
             planCount[g_sys.members[i].plan]++;
         }
+    }
+
+    for (int i = 0; i < g_sys.paymentCount; ++i) {
+        totalRevenue += g_sys.payments[i].amount;
     }
 
     char buffer[2048];
@@ -594,7 +597,7 @@ static void updateReportsText(void) {
         "  - Yearly Plans ($270/12mo)         : %d members\r\n\r\n"
         "3. FINANCIAL & FITNESS TOTALS\r\n"
         "----------------------------------------------------------------------\r\n"
-        "  - Latest Payment Total (active members; not lifetime revenue)  : $%.2f\r\n"
+        "  - Total Recorded Payments (ledger)  : $%.2f\r\n"
         "  - Total Workout Sessions Logged    : %d sessions\r\n\r\n"
         "Use the buttons below to export comprehensive text dossiers!\r\n",
         totalMembers, activeMembers, expiringSoon, expired,
