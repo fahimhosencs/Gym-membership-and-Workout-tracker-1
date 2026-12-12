@@ -427,12 +427,16 @@ bool loadPayments(GymSystem *sys) {
     return true;
 }
 
-/* Save all persistent records. */
+/* Save all three persistent data files as one recoverable transaction. */
 bool saveAllData(const GymSystem *sys) {
-    bool okMembers = saveMembers(sys);
-    bool okWorkouts = saveWorkouts(sys);
-    bool okPayments = savePayments(sys);
-    return okMembers && okWorkouts && okPayments;
+    if (!sys || !beginDatabaseTransaction()) return false;
+
+    bool ok = saveMembers(sys) && saveWorkouts(sys) && savePayments(sys);
+    if (!ok) {
+        finishDatabaseTransaction(false);
+        return false;
+    }
+    return finishDatabaseTransaction(true);
 }
 
 /* Load members, workouts, and payment history */
@@ -499,21 +503,26 @@ static bool copyBinaryFile(const char *srcPath, const char *dstPath) {
 
 
 /*
- * A small write-ahead recovery record keeps member profile and payment-ledger
- * updates together. If the process exits between the two replacements,
- * startup restores both pre-transaction snapshots before loading the database.
+ * Write-ahead recovery journal for coordinated database writes.
+ * Version 1 journals (member/payment only) remain readable for crash recovery.
+ * Version 2 snapshots all three data files before any coordinated replacement.
  */
 typedef struct {
     char magic[8];
     uint32_t version;
     uint32_t hadMembers;
     uint32_t hadPayments;
-} MemberPaymentJournal;
+    uint32_t hadWorkouts;
+} DatabaseJournal;
 
-static const char MEMBER_PAYMENT_JOURNAL_MAGIC[8] = {'G','Y','M','T','X','N','1','\0'};
-#define MEMBER_PAYMENT_JOURNAL "data/member_payment.txn"
-#define MEMBER_PAYMENT_MEMBERS_BACKUP "data/members.txn.bak"
-#define MEMBER_PAYMENT_PAYMENTS_BACKUP "data/payments.txn.bak"
+static const char DATABASE_JOURNAL_MAGIC[8] = {'G','Y','M','T','X','N','1','\\0'};
+#define DATABASE_JOURNAL "data/database.txn"
+#define DATABASE_MEMBERS_BACKUP "data/members.txn.bak"
+#define DATABASE_PAYMENTS_BACKUP "data/payments.txn.bak"
+#define DATABASE_WORKOUTS_BACKUP "data/workouts.txn.bak"
+
+/* Keep the old journal path readable so an interrupted older build can recover. */
+#define LEGACY_MEMBER_PAYMENT_JOURNAL "data/member_payment.txn"
 
 static bool fileExistsForTransaction(const char *path, bool *exists) {
     FILE *fp = fopen(path, "rb");
@@ -529,92 +538,133 @@ static bool fileExistsForTransaction(const char *path, bool *exists) {
     return false;
 }
 
-static bool recoverPendingMemberPaymentTransaction(void) {
-    FILE *journalFile = fopen(MEMBER_PAYMENT_JOURNAL, "rb");
+static bool restoreTransactionFile(const char *backupPath,
+                                   const char *finalPath, bool existed) {
+    if (existed) return copyBinaryFile(backupPath, finalPath);
+    return remove(finalPath) == 0 || errno == ENOENT;
+}
+
+static bool recoverJournalAtPath(const char *journalPath, bool legacyPath) {
+    FILE *journalFile = fopen(journalPath, "rb");
     if (!journalFile) return errno == ENOENT;
 
-    MemberPaymentJournal journal;
-    bool ok = fread(&journal, sizeof(journal), 1, journalFile) == 1;
-    if (fgetc(journalFile) != EOF || ferror(journalFile)) ok = false;
+    /* Read the stable v1 prefix first, then read the v2 workout flag if present. */
+    struct {
+        char magic[8];
+        uint32_t version;
+        uint32_t hadMembers;
+        uint32_t hadPayments;
+    } prefix;
+    memset(&prefix, 0, sizeof(prefix));
+    bool ok = fread(&prefix, sizeof(prefix), 1, journalFile) == 1;
+    uint32_t hadWorkouts = 0;
+    if (ok && prefix.version == 2) {
+        ok = fread(&hadWorkouts, sizeof(hadWorkouts), 1, journalFile) == 1;
+    }
+    if (ok && (fgetc(journalFile) != EOF || ferror(journalFile))) ok = false;
     if (fclose(journalFile) != 0) ok = false;
-    if (!ok || memcmp(journal.magic, MEMBER_PAYMENT_JOURNAL_MAGIC, 8) != 0 ||
-        journal.version != 1 || journal.hadMembers > 1 || journal.hadPayments > 1) {
+
+    if (!ok || memcmp(prefix.magic, DATABASE_JOURNAL_MAGIC, 8) != 0 ||
+        (prefix.version != 1 && prefix.version != 2) ||
+        prefix.hadMembers > 1 || prefix.hadPayments > 1 ||
+        hadWorkouts > 1 || (prefix.version == 1 && hadWorkouts != 0)) {
         return false;
     }
 
-    if (journal.hadMembers) {
-        ok = copyBinaryFile(MEMBER_PAYMENT_MEMBERS_BACKUP, MEMBERS_FILE);
-    } else {
-        ok = remove(MEMBERS_FILE) == 0 || errno == ENOENT;
-    }
+    ok = restoreTransactionFile(DATABASE_MEMBERS_BACKUP, MEMBERS_FILE,
+                                prefix.hadMembers != 0);
     if (ok) {
-        if (journal.hadPayments) {
-            ok = copyBinaryFile(MEMBER_PAYMENT_PAYMENTS_BACKUP, PAYMENTS_FILE);
-        } else {
-            ok = remove(PAYMENTS_FILE) == 0 || errno == ENOENT;
-        }
+        ok = restoreTransactionFile(DATABASE_PAYMENTS_BACKUP, PAYMENTS_FILE,
+                                    prefix.hadPayments != 0);
+    }
+    if (ok && prefix.version == 2) {
+        ok = restoreTransactionFile(DATABASE_WORKOUTS_BACKUP, WORKOUTS_FILE,
+                                    hadWorkouts != 0);
     }
     if (!ok) return false;
 
-    if (remove(MEMBER_PAYMENT_JOURNAL) != 0) return false;
-    remove(MEMBER_PAYMENT_MEMBERS_BACKUP);
-    remove(MEMBER_PAYMENT_PAYMENTS_BACKUP);
+    if (remove(journalPath) != 0) return false;
+    remove(DATABASE_MEMBERS_BACKUP);
+    remove(DATABASE_PAYMENTS_BACKUP);
+    if (prefix.version == 2) remove(DATABASE_WORKOUTS_BACKUP);
+    (void)legacyPath;
     return true;
 }
 
-static bool beginMemberPaymentTransaction(void) {
-    bool hadMembers = false, hadPayments = false;
+static bool recoverPendingDatabaseTransaction(void) {
+    if (!recoverJournalAtPath(DATABASE_JOURNAL, false)) return false;
+    return recoverJournalAtPath(LEGACY_MEMBER_PAYMENT_JOURNAL, true);
+}
+
+static bool beginDatabaseTransaction(void) {
+    bool hadMembers = false, hadPayments = false, hadWorkouts = false;
     if (!fileExistsForTransaction(MEMBERS_FILE, &hadMembers) ||
-        !fileExistsForTransaction(PAYMENTS_FILE, &hadPayments)) return false;
+        !fileExistsForTransaction(PAYMENTS_FILE, &hadPayments) ||
+        !fileExistsForTransaction(WORKOUTS_FILE, &hadWorkouts)) return false;
 
     if (hadMembers) {
-        if (!copyBinaryFile(MEMBERS_FILE, MEMBER_PAYMENT_MEMBERS_BACKUP)) return false;
+        if (!copyBinaryFile(MEMBERS_FILE, DATABASE_MEMBERS_BACKUP)) return false;
     } else {
-        remove(MEMBER_PAYMENT_MEMBERS_BACKUP);
+        remove(DATABASE_MEMBERS_BACKUP);
     }
     if (hadPayments) {
-        if (!copyBinaryFile(PAYMENTS_FILE, MEMBER_PAYMENT_PAYMENTS_BACKUP)) return false;
+        if (!copyBinaryFile(PAYMENTS_FILE, DATABASE_PAYMENTS_BACKUP)) return false;
     } else {
-        remove(MEMBER_PAYMENT_PAYMENTS_BACKUP);
+        remove(DATABASE_PAYMENTS_BACKUP);
+    }
+    if (hadWorkouts) {
+        if (!copyBinaryFile(WORKOUTS_FILE, DATABASE_WORKOUTS_BACKUP)) return false;
+    } else {
+        remove(DATABASE_WORKOUTS_BACKUP);
     }
 
-    MemberPaymentJournal journal;
+    DatabaseJournal journal;
     memset(&journal, 0, sizeof(journal));
-    memcpy(journal.magic, MEMBER_PAYMENT_JOURNAL_MAGIC, 8);
-    journal.version = 1;
+    memcpy(journal.magic, DATABASE_JOURNAL_MAGIC, 8);
+    journal.version = 2;
     journal.hadMembers = hadMembers ? 1U : 0U;
     journal.hadPayments = hadPayments ? 1U : 0U;
+    journal.hadWorkouts = hadWorkouts ? 1U : 0U;
 
-    char temporaryPath[sizeof(MEMBER_PAYMENT_JOURNAL) + 8];
-    snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", MEMBER_PAYMENT_JOURNAL);
+    char temporaryPath[sizeof(DATABASE_JOURNAL) + 8];
+    snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", DATABASE_JOURNAL);
     FILE *fp = fopen(temporaryPath, "wb");
     if (!fp) return false;
     bool ok = fwrite(&journal, sizeof(journal), 1, fp) == 1;
     if (fflush(fp) != 0) ok = false;
     if (fclose(fp) != 0) ok = false;
-    if (ok) ok = replaceFileAtomically(temporaryPath, MEMBER_PAYMENT_JOURNAL);
+    if (ok) ok = replaceFileAtomically(temporaryPath, DATABASE_JOURNAL);
     if (!ok) remove(temporaryPath);
     return ok;
 }
 
-bool saveMemberAndPaymentsAtomically(const GymSystem *sys) {
-    if (!sys || !beginMemberPaymentTransaction()) return false;
-
-    bool ok = saveMembers(sys) && savePayments(sys);
-    if (!ok) {
-        recoverPendingMemberPaymentTransaction();
-        return false;
+static bool finishDatabaseTransaction(bool committed) {
+    const char *journalPath = DATABASE_JOURNAL;
+    if (!committed) {
+        if (!recoverJournalAtPath(journalPath, false)) return false;
+        return true;
     }
 
-    if (remove(MEMBER_PAYMENT_JOURNAL) != 0) {
-        recoverPendingMemberPaymentTransaction();
+    if (remove(journalPath) != 0) {
+        /* Leave the journal intact if cleanup fails; startup will safely roll back. */
         return false;
     }
-    remove(MEMBER_PAYMENT_MEMBERS_BACKUP);
-    remove(MEMBER_PAYMENT_PAYMENTS_BACKUP);
+    remove(DATABASE_MEMBERS_BACKUP);
+    remove(DATABASE_PAYMENTS_BACKUP);
+    remove(DATABASE_WORKOUTS_BACKUP);
     return true;
 }
 
+bool saveMemberAndPaymentsAtomically(const GymSystem *sys) {
+    if (!sys || !beginDatabaseTransaction()) return false;
+
+    bool ok = saveMembers(sys) && savePayments(sys);
+    if (!ok) {
+        finishDatabaseTransaction(false);
+        return false;
+    }
+    return finishDatabaseTransaction(true);
+}
 
 /* Create backup of existing data files */
 bool createDataBackup(void) {
