@@ -33,5 +33,6 @@ Date calculateExpiryDate(Date startDate, PlanType plan);
 void renewOrUpgradeMembershipUI(GymSystem *sys);
 void viewMembershipsByStatusUI(const GymSystem *sys);
 void recordPaymentUI(GymSystem *sys);
+bool addPaymentRecord(GymSystem *sys, int memberId, double amount, Date date, PlanType plan, const char *note);
 
 #endif /* MEMBERSHIP_H */
