@@ -3,6 +3,7 @@
 #include "utils.h"
 #include "fileio.h"
 #include <ctype.h>
+#include <limits.h>
 
 /* Print a single workout table row */
 void printWorkoutRow(const WorkoutLog *w) {
@@ -37,7 +38,8 @@ double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
 
 /* Log a daily workout session */
 void logWorkoutUI(GymSystem *sys, int memberId) {
-    if (sys->workoutCount >= MAX_WORKOUTS) {
+    if (sys->workoutCount >= MAX_WORKOUTS || sys->nextWorkoutId <= 0 ||
+        sys->nextWorkoutId == INT_MAX) {
         printf("\n[-] Error: Workout log storage full (%d max).\n", MAX_WORKOUTS);
         pauseScreen();
         return;
