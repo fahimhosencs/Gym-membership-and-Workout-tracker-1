@@ -209,7 +209,9 @@ $$\text{DayNumber} = 365 y' + \lfloor y' / 4 \rfloor - \lfloor y' / 100 \rfloor 
 
 1. **Validated Atomic Storage:**
    Member, workout, and payment files use a versioned header containing a magic signature, format version, record size, record count, and next ID. Loaders also recognize the previous two-integer legacy header, so existing files remain readable. On the next successful save, legacy files are rewritten in the current versioned format. Updates are written to temporary files and replace the prior file only after a successful write and flush. Loaders reject unsupported versions, record-size mismatches, invalid counts, invalid records, duplicate IDs, incomplete records, and trailing data.
-2. **Automated Backup Engine (`createDataBackup`):**
+2. **Member/payment transaction recovery:**
+   Registration, renewal, and manual-payment operations create pre-transaction snapshots of the member and payment files and write a recovery journal before replacing either file. If the process stops during the pair update, startup restores both snapshots before loading records. This protects these paired operations from process interruption; it is not a guarantee against every hardware or power-loss failure, and the independent workout file is not part of this transaction.
+3. **Automated Backup Engine (`createDataBackup`):**
    Copies member, workout, and payment ledgers to their matching backup files using temporary files before replacement.
 3. **Input Sanitization:**
    Replaces unsafe `scanf("%s")` constructs with `fgets()` combined with length validation, whitespace trimming, and numeric validation (`strtol` / `strtod`).
@@ -246,3 +248,4 @@ The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 | TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | NOT RUN |
 | TC-10 | Payment Ledger | Register a member, renew, and record a manual payment | Each transaction is retained and the report total equals their sum | NOT RUN |\n| TC-11 | Corrupt Database Guard | Truncate a data file | Startup stops without overwriting the existing files | NOT RUN |
 | TC-12 | Legacy Format Migration | Open a valid database using the previous header format, then save | Existing records load; next save writes the versioned header | NOT RUN |
+| TC-13 | Interrupted Member/Payment Transaction | Simulate interruption after one file replacement while a valid transaction journal and snapshots exist | Startup restores both pre-transaction files before loading | NOT RUN |
