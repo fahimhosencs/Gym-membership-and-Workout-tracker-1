@@ -214,8 +214,8 @@ static void adminDashboard(GymSystem *sys) {
 
 /* Main Application Entry */
 int main(void) {
-    GymSystem systemState;
-    memset(&systemState, 0, sizeof(GymSystem));
+    static GymSystem systemState;
+    memset(&systemState, 0, sizeof(systemState));
 
     initFileStorage();
     if (!initAdminPassword() && !setupAdminPassword()) {
