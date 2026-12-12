@@ -184,6 +184,7 @@ static void adminDashboard(GymSystem *sys) {
         printf(" 5. Create Data Backup\n");
         printf(" 6. Change Admin Password\n");
         printf(" 7. Logout to Main Menu\n");
+        printf(" 8. Restore Data Backup\n");
         printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
@@ -208,12 +209,12 @@ static void adminDashboard(GymSystem *sys) {
                 return;
             case 8:
                 clearScreen();
-                printf("WARNING: This replaces current members, workouts, and payments with the saved backup.\\n");
+                printf("WARNING: This replaces current members, workouts, and payments with the saved backup.\n");
                 if (getIntInput("Enter 1 to confirm restore, 0 to cancel: ", 0, 1) == 1) {
-                    if (restoreDataBackup(sys)) printf("[+] Backup restore completed.\\n");
-                    else printf("[-] Restore failed. Current data was preserved or recovery will run at next startup.\\n");
+                    if (restoreDataBackup(sys)) printf("[+] Backup restore completed.\n");
+                    else printf("[-] Restore failed. Current data was preserved or recovery will run at next startup.\n");
                 } else {
-                    printf("Restore cancelled.\\n");
+                    printf("Restore cancelled.\n");
                 }
                 pauseScreen();
                 break;
