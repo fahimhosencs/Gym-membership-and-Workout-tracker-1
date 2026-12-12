@@ -28,7 +28,7 @@ bool addPaymentRecord(GymSystem *sys, int memberId, double amount,
 
     sys->payments[sys->paymentCount++] = record;
     sys->nextPaymentId++;
-    if (!savePayments(sys)) {
+    if (!saveMemberAndPaymentsAtomically(sys)) {
         sys->paymentCount--;
         sys->nextPaymentId--;
         return false;
@@ -170,8 +170,7 @@ void renewOrUpgradeMembershipUI(GymSystem *sys) {
         m->lastPaymentAmount = fee;
         m->lastPaymentDate = today;
 
-        if (!saveMembers(sys) ||
-            !addPaymentRecord(sys, m->id, fee, today, selectedPlan, "Membership renewal")) {
+        if (!addPaymentRecord(sys, m->id, fee, today, selectedPlan, "Membership renewal")) {
             *m = previousMember;
             saveMembers(sys);
             printf("\n[-] Could not save the renewal and payment. Previous membership details were restored.\n");
@@ -269,8 +268,7 @@ void recordPaymentUI(GymSystem *sys) {
     Member previousMember = *m;
     m->lastPaymentAmount = amount;
     m->lastPaymentDate = paymentDate;
-    if (!saveMembers(sys) ||
-        !addPaymentRecord(sys, m->id, amount, paymentDate, m->plan, "Manual payment")) {
+    if (!addPaymentRecord(sys, m->id, amount, paymentDate, m->plan, "Manual payment")) {
         *m = previousMember;
         saveMembers(sys);
         printf("\n[-] Could not save the payment. Previous member payment details were restored.\n");
