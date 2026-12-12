@@ -16,6 +16,7 @@ int daysBetweenDates(Date d1, Date d2);
 /* Input Validation & Console Utilities */
 void clearScreen(void);
 void pauseScreen(void);
+void printNavigationOptions(void);
 
 /* Navigation requests: 0=none, 1=back, 2=main menu. */
 extern int navigationRequest;
