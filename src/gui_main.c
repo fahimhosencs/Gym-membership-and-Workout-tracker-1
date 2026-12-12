@@ -1069,8 +1069,16 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             break;
         }
 
+        case WM_CLOSE:
+            if (!saveAllData(&g_sys)) {
+                MessageBox(hWnd, "One or more data files could not be saved. The application will remain open so you can check the data folder.",
+                           "Save Error", MB_OK | MB_ICONERROR);
+                return 0;
+            }
+            DestroyWindow(hWnd);
+            return 0;
+
         case WM_DESTROY:
-            saveAllData(&g_sys);
             if (g_hFont) DeleteObject(g_hFont);
             PostQuitMessage(0);
             break;
