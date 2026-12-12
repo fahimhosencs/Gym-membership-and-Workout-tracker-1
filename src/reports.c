@@ -264,7 +264,8 @@ void reportsMenuUI(const GymSystem *sys) {
         printf(" 5. Back to Admin Menu\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-5): ", 1, 5);
+        int choice = getIntInput("Select Option (1-5): ", 1, 5);        int choice = getMenuChoice("Select Option (1-5) — B to go back: ", 1, 5);
+        if (choice == -1) return;
         switch (choice) {
             case 1:
                 viewOverallStatisticsUI(sys);
