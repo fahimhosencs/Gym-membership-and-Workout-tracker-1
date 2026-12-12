@@ -590,7 +590,7 @@ static void updateReportsText(void) {
         "  - Yearly Plans ($270/12mo)         : %d members\r\n\r\n"
         "3. FINANCIAL & FITNESS TOTALS\r\n"
         "----------------------------------------------------------------------\r\n"
-        "  - Total Revenue Collected to Date  : $%.2f\r\n"
+        "  - Latest Payment Total (active members; not lifetime revenue)  : $%.2f\r\n"
         "  - Total Workout Sessions Logged    : %d sessions\r\n\r\n"
         "Use the buttons below to export comprehensive text dossiers!\r\n",
         totalMembers, activeMembers, expiringSoon, expired,
