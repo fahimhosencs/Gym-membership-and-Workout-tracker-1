@@ -58,6 +58,7 @@ static bool guiExerciseNamesEqual(const char *left, const char *right) {
 #define ID_BTN_EXPORT_MEMBER    1031
 #define ID_BTN_CREATE_BACKUP    1032
 #define ID_EDIT_REPORTS_VIEW    1033
+#define ID_BTN_RESTORE_BACKUP   1034
 
 /* Global State */
 static GymSystem g_sys;
@@ -91,7 +92,7 @@ static HWND g_hBtnLogWorkout, g_hBtnViewPRs, g_hListWorkouts;
 static HWND g_hEditReports, g_hBtnExportSummary, g_hBtnExportMember;
 
 /* Tab 4: About & Team */
-static HWND g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup;
+static HWND g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup, g_hBtnRestoreBackup;
 
 /* Parse GUI numeric fields strictly; reject blanks, junk, overflow and NaN/Inf. */
 static bool parseIntField(const char *text, int minValue, int maxValue, int *out) {
@@ -642,7 +643,7 @@ static void switchTab(int tabIndex) {
                     g_hLblReps, g_hEditReps, g_hLblWeight, g_hEditWeight, g_hLblDuration, g_hEditDuration,
                     g_hBtnLogWorkout, g_hBtnViewPRs, g_hListWorkouts };
     HWND tab3[] = { g_hEditReports, g_hBtnExportSummary, g_hBtnExportMember };
-    HWND tab4[] = { g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup };
+    HWND tab4[] = { g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup, g_hBtnRestoreBackup };
 
     showControls(tab0, sizeof(tab0)/sizeof(tab0[0]), tabIndex == 0);
     showControls(tab1, sizeof(tab1)/sizeof(tab1[0]), tabIndex == 1);
@@ -837,6 +838,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             );
 
             g_hBtnBackup = CreateWindow("Button", "Create Atomic Database Backup", WS_CHILD | BS_DEFPUSHBUTTON, 35, 410, 400, 36, hWnd, (HMENU)ID_BTN_CREATE_BACKUP, g_hInstance, NULL);
+            g_hBtnRestoreBackup = CreateWindow("Button", "Restore Database Backup", WS_CHILD, 35, 455, 400, 36, hWnd, (HMENU)ID_BTN_RESTORE_BACKUP, g_hInstance, NULL);
 
             /* Apply Segoe UI Font to all relevant handles */
             HWND allControls[] = {
@@ -846,7 +848,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 g_hLblWoMember, g_hComboWoMember, g_hLblExercise, g_hEditExercise, g_hLblSets, g_hEditSets,
                 g_hLblReps, g_hEditReps, g_hLblWeight, g_hEditWeight, g_hLblDuration, g_hEditDuration,
                 g_hBtnLogWorkout, g_hBtnViewPRs, g_hBtnExportSummary, g_hBtnExportMember,
-                g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup
+                g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup, g_hBtnRestoreBackup
             };
             for (size_t i = 0; i < sizeof(allControls)/sizeof(allControls[0]); i++) {
                 setControlFont(allControls[i]);
@@ -1085,6 +1087,22 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                         MessageBox(hWnd, "Complete database backup saved as:\ndata/database_backup.dat\n\nAll three data files are stored in one atomic archive.", "Backup Success", MB_OK | MB_ICONINFORMATION);
                     } else {
                         MessageBox(hWnd, "Failed to create backup.", "Backup Error", MB_OK | MB_ICONERROR);
+                    }
+                    break;
+                }
+
+                case ID_BTN_RESTORE_BACKUP: {
+                    if (MessageBox(hWnd,
+                                   "Restoring will replace the current members, workouts, and payments with the saved backup. Continue?",
+                                   "Confirm Database Restore", MB_YESNO | MB_ICONWARNING) != IDYES) break;
+                    if (restoreDataBackup(&g_sys)) {
+                        refreshMemberCombos();
+                        populateMembersList();
+                        populateWorkoutsList(0);
+                        updateReportsText();
+                        MessageBox(hWnd, "Database restored successfully from data/database_backup.dat.", "Restore Complete", MB_OK | MB_ICONINFORMATION);
+                    } else {
+                        MessageBox(hWnd, "Restore failed. The current database was preserved or will be recovered from the transaction journal at next startup.", "Restore Error", MB_OK | MB_ICONERROR);
                     }
                     break;
                 }
