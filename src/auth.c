@@ -74,9 +74,17 @@ bool promptAdminLogin(void) {
     printf("\n========================================\n");
     printf("           ADMIN AUTHENTICATION         \n");
     printf("========================================\n");
+    printNavigationOptions();
+    printf("Choose 0 or 9 to return to the Main Menu.\n\n");
 
     while (attempts > 0) {
-        getPasswordInput("Enter Admin Password: ", password, sizeof(password));
+        getPasswordInput("Enter Admin Password (0/9 = Main Menu): ", password, sizeof(password));
+        if (strcmp(password, "0") == 0 || strcmp(password, "9") == 0 ||
+            strcmp(password, "B") == 0 || strcmp(password, "b") == 0 ||
+            strcmp(password, "M") == 0 || strcmp(password, "m") == 0) {
+            printf("\nReturning to Main Menu...\n");
+            return false;
+        }
         if (verifyAdminPassword(password)) {
             printf("\n[+] Access Granted! Welcome Admin.\n");
             return true;
