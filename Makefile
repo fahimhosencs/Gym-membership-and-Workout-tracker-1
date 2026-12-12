@@ -9,7 +9,7 @@ DATA_DIR = data
 ifeq ($(OS),Windows_NT)
     TARGET_CLI = gym_tracker.exe
     TARGET_GUI = gym_tracker_gui.exe
-    GUI_LIBS = -mwindows -lcomctl32 -lgdi32 -lbcrypt
+    GUI_LIBS = -mwindows -lcomctl32 -lgdi32
     CRYPTO_LIBS = -lbcrypt
     MKDIR = if not exist $(1) mkdir $(1)
     COPY = copy /Y
