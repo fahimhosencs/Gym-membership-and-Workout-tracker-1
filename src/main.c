@@ -219,13 +219,13 @@ int main(void) {
 
     initFileStorage();
     if (!initAdminPassword() && !setupAdminPassword()) {
-        fprintf(stderr, "[-] Administrator password setup failed. Application startup stopped.\\n");
+        fprintf(stderr, "[-] Administrator password setup failed. Application startup stopped.\n");
         return EXIT_FAILURE;
     }
 
     /* Load persistent binary data */
     if (!loadAllData(&systemState)) {
-        fprintf(stderr, "[-] Database files are damaged or incomplete. Startup stopped to protect existing data. Restore a backup before continuing.\\n");
+        fprintf(stderr, "[-] Database files are damaged or incomplete. Startup stopped to protect existing data. Restore a backup before continuing.\n");
         return EXIT_FAILURE;
     }
 
