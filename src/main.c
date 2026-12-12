@@ -241,7 +241,8 @@ int main(void) {
         printf(" 4. Save and Exit\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-4): ", 1, 4);
+        int choice = getMenuChoice("Select Option (1-4): ", 1, 4);
+        if (choice == -1 || choice == -2) break;
         if (choice == 1) {
             clearScreen();
             if (promptAdminLogin()) {
