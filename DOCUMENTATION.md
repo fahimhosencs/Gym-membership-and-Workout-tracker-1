@@ -169,7 +169,7 @@ typedef struct {
 - **Functions:**
   - `logWorkoutUI`: Records session details (exercise, sets, reps, weight, duration, date).
   - `viewWorkoutHistoryUI`: History inspection with filters by workout date or exercise name.
-  - `viewPersonalBestsUI`: Dynamically aggregates distinct exercises performed by an athlete, identifying maximum weight lifted and highest reps.
+  - `viewPersonalBestsUI`: Dynamically aggregates distinct exercises performed by an athlete, identifying the maximum weight lifted for each exercise and showing the reps completed at that weight.
   - `viewOverallStatisticsUI`: High-level business intelligence dashboard displaying member distribution, total revenue, and workout counts.
   - `exportGymSummaryReportToFile`: Formats and outputs the complete gym registry and financial breakdown into `gym_summary_report.txt`.
   - `exportMemberReportToFile`: Generates an individual athlete dossier into `member_report_<id>.txt`.
@@ -248,4 +248,4 @@ The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 | TC-06 | Workout Logging | Member 1001, Bench Press, 4x10, 80kg | Workout record saved under ID 5001 | NOT RUN |
 | TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | NOT RUN |
 | TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | NOT RUN |
-| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | NOT RUN |
+| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | NOT RUN |\n| TC-10 | Payment Ledger | Register a member, renew, and record a manual payment | Each transaction is retained and the report total equals their sum | NOT RUN |\n| TC-11 | Corrupt Database Guard | Truncate a data file | Startup stops without overwriting the existing files | NOT RUN |
