@@ -262,10 +262,12 @@ void reportsMenuUI(const GymSystem *sys) {
         printf(" 3. Export Gym Summary Report to File\n");
         printf(" 4. Export Member Report to File\n");
         printf(" 5. Back to Admin Menu\n");
+        printNavigationOptions();
         printf("==================================================\n");
 
-        int choice = getMenuChoice("Select Option (1-5) — B to go back: ", 1, 5);
+        int choice = getMenuChoice("Select Option (1-5, 0 or 9): ", 1, 5);
         if (choice == -1) return;
+        if (choice == -2) { navigationRequest = 2; return; }
         switch (choice) {
             case 1:
                 viewOverallStatisticsUI(sys);
