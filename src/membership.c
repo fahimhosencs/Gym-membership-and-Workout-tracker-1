@@ -158,7 +158,7 @@ void viewMembershipsByStatusUI(const GymSystem *sys) {
     printf(" 4. Back to Menu\n");
     printf("--------------------------------------------------\n");
 
-    int choice = getIntInput("Select Filter (1-4): ", 1, 4);    int choice = getMenuChoice("Select Filter (1-4) — B to go back: ", 1, 4);
+    int choice = getMenuChoice("Select Filter (1-4) — B to go back: ", 1, 4);
     if (choice == -1) return;
     if (choice == 4) return;
 
