@@ -441,7 +441,7 @@ bool saveAllData(const GymSystem *sys) {
 
 /* Load members, workouts, and payment history */
 bool loadAllData(GymSystem *sys) {
-    if (!sys || !recoverPendingMemberPaymentTransaction()) return false;
+    if (!sys || !recoverPendingDatabaseTransaction()) return false;
 
     bool okMembers = loadMembers(sys);
     bool okWorkouts = loadWorkouts(sys);
