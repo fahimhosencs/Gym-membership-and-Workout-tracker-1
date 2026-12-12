@@ -599,7 +599,12 @@ static bool recoverPendingDatabaseTransaction(void) {
 }
 
 static bool beginDatabaseTransaction(void) {
+    bool journalExists = false;
     bool hadMembers = false, hadPayments = false, hadWorkouts = false;
+    /* Never overwrite snapshots belonging to a transaction still awaiting recovery. */
+    if (!fileExistsForTransaction(DATABASE_JOURNAL, &journalExists) || journalExists) {
+        return false;
+    }
     if (!fileExistsForTransaction(MEMBERS_FILE, &hadMembers) ||
         !fileExistsForTransaction(PAYMENTS_FILE, &hadPayments) ||
         !fileExistsForTransaction(WORKOUTS_FILE, &hadWorkouts)) return false;
