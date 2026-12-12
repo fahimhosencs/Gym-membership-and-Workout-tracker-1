@@ -716,6 +716,168 @@ static bool appendBackupFile(FILE *archive, const char *path, uint64_t expectedS
     return ok;
 }
 
+
+/* Parse and validate an archived database file before touching live data. */
+static bool validateBackupMembers(const char *path, GymSystem *candidate) {
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return false;
+    int count = 0, nextId = 1001;
+    bool ok = readDataHeader(fp, sizeof(Member), MAX_MEMBERS, &count, &nextId);
+    if (ok && count > 0)
+        ok = fread(candidate->members, sizeof(Member), (size_t)count, fp) == (size_t)count;
+    int maxId = 0;
+    for (int i = 0; ok && i < count; ++i) {
+        if (!validMemberRecord(&candidate->members[i])) { ok = false; break; }
+        if (candidate->members[i].id > maxId) maxId = candidate->members[i].id;
+        for (int j = 0; j < i; ++j)
+            if (candidate->members[j].id == candidate->members[i].id) { ok = false; break; }
+    }
+    if (nextId <= maxId) ok = false;
+    if (ferror(fp) || fgetc(fp) != EOF || ferror(fp)) ok = false;
+    if (fclose(fp) != 0) ok = false;
+    if (ok) { candidate->memberCount = count; candidate->nextMemberId = nextId; }
+    return ok;
+}
+
+static bool validateBackupWorkouts(const char *path, GymSystem *candidate) {
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return false;
+    int count = 0, nextId = 5001;
+    bool ok = readDataHeader(fp, sizeof(WorkoutLog), MAX_WORKOUTS, &count, &nextId);
+    if (ok && count > 0)
+        ok = fread(candidate->workouts, sizeof(WorkoutLog), (size_t)count, fp) == (size_t)count;
+    int maxId = 0;
+    for (int i = 0; ok && i < count; ++i) {
+        const WorkoutLog *w = &candidate->workouts[i];
+        if (!validWorkoutRecord(w) || !memberIdExists(candidate, w->memberId)) { ok = false; break; }
+        if (w->workoutId > maxId) maxId = w->workoutId;
+        for (int j = 0; j < i; ++j)
+            if (candidate->workouts[j].workoutId == w->workoutId) { ok = false; break; }
+    }
+    if (nextId <= maxId) ok = false;
+    if (ferror(fp) || fgetc(fp) != EOF || ferror(fp)) ok = false;
+    if (fclose(fp) != 0) ok = false;
+    if (ok) { candidate->workoutCount = count; candidate->nextWorkoutId = nextId; }
+    return ok;
+}
+
+static bool validateBackupPayments(const char *path, GymSystem *candidate) {
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return false;
+    int count = 0, nextId = 1;
+    bool ok = readDataHeader(fp, sizeof(PaymentRecord), MAX_PAYMENTS, &count, &nextId);
+    if (ok && count > 0)
+        ok = fread(candidate->payments, sizeof(PaymentRecord), (size_t)count, fp) == (size_t)count;
+    int maxId = 0;
+    for (int i = 0; ok && i < count; ++i) {
+        const PaymentRecord *p = &candidate->payments[i];
+        if (!validPaymentRecord(p) || !memberIdExists(candidate, p->memberId)) { ok = false; break; }
+        if (p->paymentId > maxId) maxId = p->paymentId;
+        for (int j = 0; j < i; ++j)
+            if (candidate->payments[j].paymentId == p->paymentId) { ok = false; break; }
+    }
+    if (nextId <= maxId) ok = false;
+    if (ferror(fp) || fgetc(fp) != EOF || ferror(fp)) ok = false;
+    if (fclose(fp) != 0) ok = false;
+    if (ok) { candidate->paymentCount = count; candidate->nextPaymentId = nextId; }
+    return ok;
+}
+
+static bool extractArchiveEntry(FILE *archive, uint64_t size, const char *path) {
+    FILE *out = fopen(path, "wb");
+    if (!out) return false;
+    unsigned char buffer[8192];
+    uint64_t copied = 0;
+    bool ok = true;
+    while (copied < size) {
+        uint64_t remaining = size - copied;
+        size_t wanted = remaining > sizeof(buffer) ? sizeof(buffer) : (size_t)remaining;
+        size_t got = fread(buffer, 1, wanted, archive);
+        if (got == 0 || fwrite(buffer, 1, got, out) != got) { ok = false; break; }
+        copied += (uint64_t)got;
+    }
+    if (copied != size || ferror(archive)) ok = false;
+    if (fflush(out) != 0) ok = false;
+    if (fclose(out) != 0) ok = false;
+    if (!ok) remove(path);
+    return ok;
+}
+
+/*
+ * Restore only a fully validated archive. The existing transaction journal
+ * makes the three live-file replacements recoverable as one operation.
+ */
+bool restoreDataBackup(GymSystem *sys) {
+    if (!sys || !recoverPendingDatabaseTransaction()) return false;
+
+    const char *archivePath = "data/database_backup.dat";
+    const char *membersStage = "data/members.restore.tmp";
+    const char *workoutsStage = "data/workouts.restore.tmp";
+    const char *paymentsStage = "data/payments.restore.tmp";
+    FILE *archive = fopen(archivePath, "rb");
+    if (!archive) return false;
+
+    BackupArchiveHeader header;
+    bool ok = fread(&header, sizeof(header), 1, archive) == 1 &&
+              memcmp(header.magic, "GYMBKUP1", 8) == 0 && header.version == 1;
+    uint64_t archiveSize = 0;
+    if (ok) ok = getBackupFileSize(archivePath, &archiveSize);
+    const uint64_t maxMembers = sizeof(DataFileHeader) + (uint64_t)MAX_MEMBERS * sizeof(Member);
+    const uint64_t maxWorkouts = sizeof(DataFileHeader) + (uint64_t)MAX_WORKOUTS * sizeof(WorkoutLog);
+    const uint64_t maxPayments = sizeof(DataFileHeader) + (uint64_t)MAX_PAYMENTS * sizeof(PaymentRecord);
+    if (ok && (header.membersSize < sizeof(DataFileHeader) || header.membersSize > maxMembers ||
+               header.workoutsSize < sizeof(DataFileHeader) || header.workoutsSize > maxWorkouts ||
+               header.paymentsSize < sizeof(DataFileHeader) || header.paymentsSize > maxPayments))
+        ok = false;
+    if (ok && (header.membersSize > UINT64_MAX - header.workoutsSize ||
+               header.membersSize + header.workoutsSize > UINT64_MAX - header.paymentsSize))
+        ok = false;
+    if (ok && sizeof(header) + header.membersSize + header.workoutsSize +
+              header.paymentsSize != archiveSize) ok = false;
+
+    remove(membersStage); remove(workoutsStage); remove(paymentsStage);
+    if (ok) ok = extractArchiveEntry(archive, header.membersSize, membersStage);
+    if (ok) ok = extractArchiveEntry(archive, header.workoutsSize, workoutsStage);
+    if (ok) ok = extractArchiveEntry(archive, header.paymentsSize, paymentsStage);
+    if (fclose(archive) != 0) ok = false;
+
+    static GymSystem candidate;
+    if (ok) {
+        memset(&candidate, 0, sizeof(candidate));
+        ok = validateBackupMembers(membersStage, &candidate) &&
+             validateBackupWorkouts(workoutsStage, &candidate) &&
+             validateBackupPayments(paymentsStage, &candidate);
+    }
+    if (!ok) {
+        remove(membersStage); remove(workoutsStage); remove(paymentsStage);
+        printf("[-] Restore rejected: archive is truncated, malformed, or contains invalid database records.\\n");
+        return false;
+    }
+
+    if (!beginDatabaseTransaction()) {
+        remove(membersStage); remove(workoutsStage); remove(paymentsStage);
+        return false;
+    }
+    ok = replaceFileAtomically(membersStage, MEMBERS_FILE) &&
+         replaceFileAtomically(workoutsStage, WORKOUTS_FILE) &&
+         replaceFileAtomically(paymentsStage, PAYMENTS_FILE);
+    if (!ok) {
+        bool rolledBack = finishDatabaseTransaction(false);
+        remove(membersStage); remove(workoutsStage); remove(paymentsStage);
+        if (!rolledBack)
+            printf("[-] Restore failed and automatic rollback needs recovery at next startup. Do not delete the data folder.\\n");
+        return false;
+    }
+    if (!finishDatabaseTransaction(true)) {
+        /* Leave the journal for startup recovery; do not expose uncommitted state in memory. */
+        return false;
+    }
+
+    *sys = candidate;
+    printf("[+] Database restored successfully from '%s'.\\n", archivePath);
+    return true;
+}
+
 /* Create one consistent, atomically-published backup bundle. */
 bool createDataBackup(void) {
     if (!recoverPendingDatabaseTransaction()) {
