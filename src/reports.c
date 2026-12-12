@@ -46,7 +46,7 @@ void viewOverallStatisticsUI(const GymSystem *sys) {
     printf("  - Half-Yearly         : %d\n", planCount[PLAN_HALF_YEARLY]);
     printf("  - Yearly              : %d\n", planCount[PLAN_YEARLY]);
     printf("--------------------------------------------------\n");
-    printf(" Total Revenue Collected: $%.2f\n", totalRevenue);
+    printf(" Total Latest Payments (active members): $%.2f\n", totalRevenue);
     printf(" Total Workouts Logged  : %d\n", sys->workoutCount);
     printf("==================================================\n");
 
@@ -135,7 +135,7 @@ void exportGymSummaryReportToFile(const GymSystem *sys) {
     fprintf(fp, " Active Members           : %d\n", activeMembers);
     fprintf(fp, " Expiring Soon (<= 7 days): %d\n", expiringSoon);
     fprintf(fp, " Expired Memberships      : %d\n", expired);
-    fprintf(fp, " Total Revenue Recorded   : $%.2f\n", totalRevenue);
+    fprintf(fp, " Latest Payment Total     : $%.2f (active members; not lifetime revenue)\n", totalRevenue);
     fprintf(fp, " Total Workout Logs       : %d\n\n", sys->workoutCount);
 
     fprintf(fp, "MEMBERSHIP DISTRIBUTION\n");
@@ -169,7 +169,11 @@ void exportGymSummaryReportToFile(const GymSystem *sys) {
     }
     fprintf(fp, "+-------+----------------------+--------------+--------------+------------+------------+---------------+\n");
 
-    fclose(fp);
+    if (fclose(fp) != 0) {
+        printf("[-] Report could not be fully written to '%s'.\n", filename);
+        pauseScreen();
+        return;
+    }
     printf("[+] Report exported successfully to '%s'!\n", filename);
     pauseScreen();
 }
@@ -245,7 +249,11 @@ void exportMemberReportToFile(const GymSystem *sys, int memberId) {
     }
     fprintf(fp, "+--------+------------+----------------------+------+------+-----------+-------------+\n");
 
-    fclose(fp);
+    if (fclose(fp) != 0) {
+        printf("[-] Member report could not be fully written to '%s'.\n", filename);
+        pauseScreen();
+        return;
+    }
     printf("[+] Member dossier successfully exported to '%s'!\n", filename);
     pauseScreen();
 }
