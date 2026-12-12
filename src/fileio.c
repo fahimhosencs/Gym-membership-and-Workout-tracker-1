@@ -69,6 +69,7 @@ bool loadMembers(GymSystem *sys) {
 
     FILE *fp = fopen(MEMBERS_FILE, "rb");
     if (!fp) {
+        if (errno != ENOENT) return false;
         sys->memberCount = 0;
         sys->nextMemberId = 1001;
         return true;
@@ -143,6 +144,7 @@ bool loadWorkouts(GymSystem *sys) {
 
     FILE *fp = fopen(WORKOUTS_FILE, "rb");
     if (!fp) {
+        if (errno != ENOENT) return false;
         sys->workoutCount = 0;
         sys->nextWorkoutId = 5001;
         return true;
