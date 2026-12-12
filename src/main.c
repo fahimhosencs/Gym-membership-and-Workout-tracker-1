@@ -222,7 +222,8 @@ int main(void) {
 
     /* Load persistent binary data */
     if (!loadAllData(&systemState)) {
-        printf("[!] Warning: Fresh database initialized.\n");
+        fprintf(stderr, "[-] Database files are damaged or incomplete. Startup stopped to protect existing data. Restore a backup before continuing.\\n");
+        return EXIT_FAILURE;
     }
 
     while (1) {
