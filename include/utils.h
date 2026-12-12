@@ -16,6 +16,9 @@ int daysBetweenDates(Date d1, Date d2);
 /* Input Validation & Console Utilities */
 void clearScreen(void);
 void pauseScreen(void);
+
+/* Navigation requests: 0=none, 1=back, 2=main menu. */
+extern int navigationRequest;
 void trimWhitespace(char *str);
 bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty);
 int getIntInput(const char *prompt, int minVal, int maxVal);
