@@ -1,3 +1,7 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "utils.h"
 #include <ctype.h>
 #include <errno.h>
@@ -339,8 +343,8 @@ void getPasswordInput(const char *prompt, char *dest, int maxLen) {
     if (!dest || maxLen <= 0) return;
     dest[0] = '\0';
     printf("%s", prompt);
-    int idx = 0;
 #ifdef _WIN32
+    int idx = 0;
     int ch;
     while ((ch = _getch()) != '\r' && ch != '\n' && ch != EOF) {
         if (ch == '\b') { /* Backspace */
