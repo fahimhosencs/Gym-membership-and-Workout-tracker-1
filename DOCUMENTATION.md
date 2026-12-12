@@ -1,0 +1,246 @@
+# Council of Kangs: Gym Membership and Workout Tracker
+## Comprehensive Technical Documentation and System Specification
+
+---
+
+### Document Information
+- **Project Title:** Gym Membership and Workout Tracker in C
+- **Team Name:** Council of Kangs
+- **Implementation Language:** C (C99 / C11 Standard)
+- **Target OS / Environment:** Cross-platform (Windows / MinGW / Linux / POSIX)
+- **Development Date:** 2026-11-19
+- **Team Members & Responsibilities:**
+  1. **Fahim Hossen** (Student ID: `41250202903`): Member Management Module, Persistence & File Handling
+  2. **Abdur Rahman Sakib** (Student ID: `41250202862`): Membership Plans, Payment Tracking & Expiry Logic
+  3. **Mustakim Billah Mezba** (Student ID: `41250202824`): Workout Tracker, Reports, Analytics & Testing
+
+---
+
+## 1. Introduction and Objectives
+
+Small to mid-sized fitness centers frequently depend on traditional manual record registers or disparate spreadsheets. This outdated approach leads to:
+- Lost or illegible customer records.
+- Missed renewal notices and uncollected membership dues.
+- Inability for fitness members to visualize progress or record personal records (PRs).
+- Data loss or accidental corruption.
+
+The **Gym Membership and Workout Tracker** is an enterprise-grade console software application built in pure **C**. It offers a structured, reliable, and high-performance system for both gym staff and athletes, featuring:
+1. **Menu-Driven Interactive Interface:** Intuitive role-based menus (Administrator Dashboard and Member Self-Portal).
+2. **Deterministic Expiry Calculations:** Leap-year compliant date mathematics that project accurate expiry dates across Monthly, Quarterly, Half-Yearly, and Yearly terms.
+3. **Comprehensive Workout & PR Logging:** Detailed workout sets, reps, load, and duration logging, paired with automatic Personal Best analysis.
+4. **Binary Data Persistence:** High-speed `fread` / `fwrite` serialization storing records reliably across application restarts.
+5. **Text-Based Reporting:** Printable and shareable summary dossiers exported directly to plain text.
+
+---
+
+## 2. System Architecture & Modular Design
+
+The application follows the **Separation of Concerns (SoC)** principle, isolating database persistence, core domain logic, utilities, and user presentation into distinct compilation units.
+
+```
++-------------------------------------------------------------------------------+
+|                                  src/main.c                                   |
+|       (Role-Based Navigation: Admin Dashboard, Member Self-Portal, Exit)      |
++-------------------+-----------------------------------+-----------------------+
+                    |                                   |
+    +---------------+---------------+   +---------------+---------------+
+    |         ADMIN MODULES         |   |         MEMBER PORTAL         |
+    +---------------+---------------+   +---------------+---------------+
+    | - Member Management (member.c)|   | - Profile & Expiry Status     |
+    | - Membership & Fees (plan.c)  |   | - Log Workout Session         |
+    | - Workout Management          |   | - View Workout History        |
+    | - Business Reports (reports.c)|   | - View Personal Bests (PRs)   |
+    | - Backup & Password Security  |   | - Export Member Dossier       |
+    +---------------+---------------+   +---------------+---------------+
+                    |                                   |
++-------------------+-----------------------------------+-----------------------+
+|                       SHARED PERSISTENCE & UTILITIES                          |
+|  - fileio.c: Binary Serialization (members.dat, workouts.dat, backups)        |
+|  - utils.c : Leap-year calculation, date arithmetic, safe input sanitizers   |
+|  - auth.c  : Admin password verification & masked password input              |
++-------------------------------------------------------------------------------+
+```
+
+---
+
+## 3. Data Structures and Entity Schemas (`include/common.h`)
+
+All core records utilize fixed-size binary structures for predictable storage footprints and zero-allocation serialization.
+
+### 3.1 Date Structure
+```c
+typedef struct {
+    int day;    /* 1 - 31 */
+    int month;  /* 1 - 12 */
+    int year;   /* e.g., 2026 */
+} Date;
+```
+
+### 3.2 Plan Enumeration
+```c
+typedef enum {
+    PLAN_MONTHLY = 1,      /* 1 Month  - $30.00 */
+    PLAN_QUARTERLY = 2,    /* 3 Months - $80.00 */
+    PLAN_HALF_YEARLY = 3,  /* 6 Months - $150.00 */
+    PLAN_YEARLY = 4        /* 12 Months- $270.00 */
+} PlanType;
+```
+
+### 3.3 Member Entity
+```c
+typedef struct {
+    int id;                      /* Unique auto-increment ID (starts 1001) */
+    char name[64];               /* Member full name */
+    int age;                     /* Age in years */
+    char gender[12];             /* Gender string */
+    char phone[20];              /* Contact phone number */
+    char address[100];           /* Residential address */
+    Date joinDate;               /* Initial membership registration date */
+    PlanType plan;               /* Active subscription tier */
+    Date expiryDate;             /* Calculated expiration date */
+    double lastPaymentAmount;    /* Last recorded transaction fee */
+    Date lastPaymentDate;        /* Date of last transaction */
+    int isActive;                /* 1 = active, 0 = soft-deleted */
+} Member;
+```
+
+### 3.4 Workout Log Entity
+```c
+typedef struct {
+    int workoutId;               /* Unique workout record ID (starts 5001) */
+    int memberId;                /* Foreign key referencing Member.id */
+    char exerciseName[50];       /* Exercise designation (e.g., Bench Press) */
+    int sets;                    /* Number of sets completed */
+    int reps;                    /* Repetitions per set */
+    double weight;               /* Resistance in kilograms (0 for bodyweight) */
+    int duration;                /* Session duration in minutes */
+    Date date;                   /* Date exercise was performed */
+} WorkoutLog;
+```
+
+### 3.5 Global System Context
+```c
+typedef struct {
+    Member members[500];         /* Member collection (capacity: 500) */
+    int memberCount;             /* Current active record count */
+    WorkoutLog workouts[2000];   /* Workout collection (capacity: 2000) */
+    int workoutCount;            /* Current workout log count */
+    int nextMemberId;            /* Auto-increment counter for members */
+    int nextWorkoutId;           /* Auto-increment counter for workouts */
+} GymSystem;
+```
+
+---
+
+## 4. Module Specifications & Team Allocation
+
+### 4.1 Member Management Module (`src/member.c`)
+- **Owner:** Fahim Hossen (41250202903)
+- **Functions:**
+  - `addMemberUI`: Prompts for demographic details, assigns the next ID, registers subscription plan, calculates expiry, and persists record to disk.
+  - `viewAllMembersUI`: Formats all active members into an ASCII-aligned table containing ID, Name, Phone, Plan, Joined Date, Expiry Date, and Status.
+  - `searchMemberUI`: Supports multi-mode search:
+    - Primary key lookup by Member ID.
+    - Substring matching on Member Name (case-insensitive via `stringContainsCaseInsensitive`).
+  - `updateMemberUI`: Selective updates of name, age, phone number, and address.
+  - `deleteMemberUI`: Soft-delete implementation (`isActive = 0`) to preserve historical integrity for workout logs.
+
+### 4.2 Membership & Expiry Logic Module (`src/membership.c`)
+- **Owner:** Abdur Rahman Sakib (41250202862)
+- **Functions:**
+  - `calculateExpiryDate`: Projects future expiration date using calendar-accurate month offsets.
+  - `getMembershipStatus`: Evaluates a member's subscription status against current system date:
+    - `STATUS_EXPIRED`: `expiryDate < currentDate`
+    - `STATUS_EXPIRING_SOON`: `0 <= (expiryDate - currentDate) <= 7 days`
+    - `STATUS_ACTIVE`: `(expiryDate - currentDate) > 7 days`
+  - `renewOrUpgradeMembershipUI`: Seamlessly extends active members from their existing expiration date, or resets from today for expired members.
+  - `viewMembershipsByStatusUI`: Granular filtering by active, expiring soon, and expired statuses.
+
+### 4.3 Workout Tracking & Reporting Module (`src/workout.c` & `src/reports.c`)
+- **Owner:** Mustakim Billah Mezba (41250202824)
+- **Functions:**
+  - `logWorkoutUI`: Records session details (exercise, sets, reps, weight, duration, date).
+  - `viewWorkoutHistoryUI`: History inspection with filters by workout date or exercise name.
+  - `viewPersonalBestsUI`: Dynamically aggregates distinct exercises performed by an athlete, identifying maximum weight lifted and highest reps.
+  - `viewOverallStatisticsUI`: High-level business intelligence dashboard displaying member distribution, total revenue, and workout counts.
+  - `exportGymSummaryReportToFile`: Formats and outputs the complete gym registry and financial breakdown into `gym_summary_report.txt`.
+  - `exportMemberReportToFile`: Generates an individual athlete dossier into `member_report_<id>.txt`.
+
+---
+
+## 5. Core Mathematical & Algorithmic Procedures
+
+### 5.1 Leap Year & Days-In-Month Calculation
+The Gregorian calendar leap year rule is enforced:
+$$\text{isLeapYear}(Y) = (Y \pmod{400} == 0) \lor ((Y \pmod{4} == 0) \land (Y \pmod{100} \neq 0))$$
+
+```c
+int getDaysInMonth(int month, int year) {
+    static const int daysPerMonth[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (month == 2 && isLeapYear(year)) return 29;
+    return daysPerMonth[month - 1];
+}
+```
+
+### 5.2 Month-Addition Algorithm
+When adding $M$ months to date $(D, M_0, Y_0)$:
+1. $\text{TotalMonths} = Y_0 \times 12 + (M_0 - 1) + M$
+2. $Y_{\text{new}} = \lfloor \text{TotalMonths} / 12 \rfloor$
+3. $M_{\text{new}} = (\text{TotalMonths} \pmod{12}) + 1$
+4. $D_{\text{new}} = \min(D, \text{getDaysInMonth}(M_{\text{new}}, Y_{\text{new}}))$ (clamps end-of-month dates like Jan 31 + 1 month = Feb 28).
+
+### 5.3 Days-Between Calculation (Julian Day Equivalent)
+To determine exact elapsed days without timezone drift, dates are mapped onto an astronomical day offset:
+$$m' = (M + 9) \pmod{12},\quad y' = Y - \lfloor m' / 10 \rfloor$$
+$$\text{DayNumber} = 365 y' + \lfloor y' / 4 \rfloor - \lfloor y' / 100 \rfloor + \lfloor y' / 400 \rfloor + \lfloor (306 m' + 5) / 10 \rfloor + (D - 1)$$
+
+---
+
+## 6. Persistence & File Safety
+
+1. **Atomic Header-First Storage:**
+   Binary files (`data/members.dat`, `data/workouts.dat`) store count metadata prior to the payload array:
+   ```c
+   fwrite(&sys->memberCount, sizeof(int), 1, fp);
+   fwrite(&sys->nextMemberId, sizeof(int), 1, fp);
+   fwrite(sys->members, sizeof(Member), sys->memberCount, fp);
+   ```
+2. **Automated Backup Engine (`createDataBackup`):**
+   Copies current binary databases to `data/members_backup.dat` and `data/workouts_backup.dat`, allowing immediate restoration if file corruption occurs.
+3. **Input Sanitization:**
+   Replaces unsafe `scanf("%s")` constructs with `fgets()` combined with length validation, whitespace trimming, and numeric validation (`strtol` / `strtod`).
+
+---
+
+## 7. Compilation & Verification Instructions
+
+### Direct Command Line
+```cmd
+gcc -Wall -Wextra -std=c99 -Iinclude src\*.c -o bin\gym_tracker.exe
+bin\gym_tracker.exe
+```
+
+### Automated Script (Windows)
+Run `build.bat` from project root.
+
+### Using Make
+```bash
+make
+make run
+```
+
+---
+
+## 8. Test Plan & Quality Assurance Matrix
+
+| Test ID | Test Description | Input Data | Expected Output | Status |
+|---|---|---|---|---|
+| TC-01 | Admin Authentication | `admin123` | Access granted to Admin Dashboard | PASS |
+| TC-02 | Admin Auth Failure | `wrongpass` | Access denied, attempt count decrements | PASS |
+| TC-03 | Member Registration | John Doe, 25, Male, Plan: Yearly | Member ID 1001 created, expiry set to +12 months | PASS |
+| TC-04 | Leap Year Handling | Join: 2024-02-28, Plan: 1 Month | Expiry: 2024-03-28 | PASS |
+| TC-05 | Expiry Status Alert | Expiry in 4 days | Marked as "Expiring Soon" | PASS |
+| TC-06 | Workout Logging | Member 1001, Bench Press, 4x10, 80kg | Workout record saved under ID 5001 | PASS |
+| TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | PASS |
+| TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | PASS |
+| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | PASS |
