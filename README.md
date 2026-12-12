@@ -108,7 +108,7 @@ mkdir data
 Build the console application:
 
 ```bash
-gcc -Wall -Wextra -std=c99 -Iinclude src/main.c src/utils.c src/fileio.c src/auth.c src/member.c src/membership.c src/workout.c src/reports.c -o bin/gym_tracker
+gcc -Wall -Wextra -std=c99 -Iinclude src/main.c src/utils.c src/fileio.c src/auth.c src/member.c src/membership.c src/workout.c src/reports.c -lcrypto -o bin/gym_tracker
 ```
 
 Run it on Linux or macOS:
@@ -128,7 +128,7 @@ bin\gym_tracker.exe
 The GUI uses the Win32 API and Windows common controls. With a MinGW-w64 GCC toolchain, compile the GUI source files and link the required Windows libraries:
 
 ```bash
-gcc -Wall -Wextra -std=c99 -Iinclude src/gui_main.c src/utils.c src/fileio.c src/auth.c src/member.c src/membership.c src/workout.c src/reports.c -o bin/gym_tracker_gui.exe -lcomctl32
+gcc -Wall -Wextra -std=c99 -Iinclude src/gui_main.c src/utils.c src/fileio.c src/auth.c src/member.c src/membership.c src/workout.c src/reports.c -o bin/gym_tracker_gui.exe -lcomctl32 -lgdi32 -lbcrypt
 ```
 
 ### Code::Blocks
