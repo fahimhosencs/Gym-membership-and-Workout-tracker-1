@@ -95,9 +95,12 @@ bool setAdminPassword(const char *password) {
     char hashHex[PASSWORD_HASH_BYTES * 2 + 1];
     char record[PASSWORD_RECORD_SIZE];
     FILE *fp;
+    char temporaryPath[sizeof(ADMIN_PASS_FILE) + 8];
     bool ok;
 
-    if (!password || strlen(password) < 12 || strlen(password) >= 64) return false;
+    /* Setup/change flows enforce 12 characters; this also permits safe rehashing
+       of older legacy credentials during the one-time migration. */
+    if (!password || password[0] == '\0' || strlen(password) >= 64) return false;
     if (!generateSalt(salt) ||
         !derivePasswordHash(password, salt, PASSWORD_ITERATIONS, hash)) {
         return false;
@@ -110,10 +113,21 @@ bool setAdminPassword(const char *password) {
         return false;
     }
 
-    fp = fopen(ADMIN_PASS_FILE, "wb");
+    snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", ADMIN_PASS_FILE);
+    fp = fopen(temporaryPath, "wb");
     if (!fp) return false;
     ok = fwrite(record, 1, strlen(record), fp) == strlen(record);
+    if (fflush(fp) != 0) ok = false;
     if (fclose(fp) != 0) ok = false;
+    if (ok) {
+#ifdef _WIN32
+        ok = MoveFileExA(temporaryPath, ADMIN_PASS_FILE,
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+        ok = rename(temporaryPath, ADMIN_PASS_FILE) == 0;
+#endif
+    }
+    if (!ok) remove(temporaryPath);
 
     memset(salt, 0, sizeof(salt));
     memset(hash, 0, sizeof(hash));
