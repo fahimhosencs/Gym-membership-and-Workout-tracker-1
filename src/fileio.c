@@ -517,7 +517,7 @@ typedef struct {
     uint32_t hadWorkouts;
 } DatabaseJournal;
 
-static const char DATABASE_JOURNAL_MAGIC[8] = {'G','Y','M','T','X','N','1','\\0'};
+static const char DATABASE_JOURNAL_MAGIC[8] = {'G','Y','M','T','X','N','1','\0'};
 #define DATABASE_JOURNAL "data/database.txn"
 #define DATABASE_MEMBERS_BACKUP "data/members.txn.bak"
 #define DATABASE_PAYMENTS_BACKUP "data/payments.txn.bak"
