@@ -85,7 +85,9 @@ static bool constantTimeEqual(const unsigned char *a,
 bool initAdminPassword(void) {
     FILE *fp = fopen(ADMIN_PASS_FILE, "rb");
     if (!fp) return false;
-    return fclose(fp) == 0;
+    int firstByte = fgetc(fp);
+    bool readable = firstByte != EOF && ferror(fp) == 0;
+    return fclose(fp) == 0 && readable;
 }
 
 bool setAdminPassword(const char *password) {
