@@ -348,10 +348,10 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
     ListView_InsertColumn(hList, 3, &lvc);
 
     /* Collect distinct PRs */
-    char uniqueExercises[100][MAX_EXERCISE_LEN];
-    double maxWeights[100];
-    int maxReps[100];
-    Date bestDates[100];
+    char uniqueExercises[MAX_WORKOUTS][MAX_EXERCISE_LEN];
+    double maxWeights[MAX_WORKOUTS];
+    int maxReps[MAX_WORKOUTS];
+    Date bestDates[MAX_WORKOUTS];
     int distinctCount = 0;
 
     for (int i = 0; i < g_sys.workoutCount; i++) {
@@ -367,7 +367,7 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
         }
 
         if (foundIdx == -1) {
-            if (distinctCount < 100) {
+            if (distinctCount < MAX_WORKOUTS) {
                 strcpy(uniqueExercises[distinctCount], w->exerciseName);
                 maxWeights[distinctCount] = w->weight;
                 maxReps[distinctCount] = w->reps;
