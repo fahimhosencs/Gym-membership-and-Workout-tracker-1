@@ -179,10 +179,12 @@ void searchMemberUI(const GymSystem *sys) {
     printf(" 1. Search by Member ID\n");
     printf(" 2. Search by Name (or keyword)\n");
     printf(" 3. Back to Menu\n");
+    printNavigationOptions();
     printf("--------------------------------------------------\n");
 
-    int choice = getMenuChoice("Select Option (1-3) — B to go back: ", 1, 3);
+    int choice = getMenuChoice("Select Option (1-3, 0 or 9): ", 1, 3);
     if (choice == -1) return;
+    if (choice == -2) { navigationRequest = 2; return; }
     if (choice == 3) return;
 
     if (choice == 1) {
