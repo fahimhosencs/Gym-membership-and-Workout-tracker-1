@@ -245,7 +245,7 @@ bool loadPayments(GymSystem *sys) {
             if (p->paymentId <= 0 || p->memberId <= 0 ||
                 !isfinite(p->amount) || p->amount < 0.0 ||
                 p->plan < PLAN_MONTHLY || p->plan > PLAN_YEARLY ||
-                memchr(p->note, '\\0', sizeof(p->note)) == NULL) {
+                memchr(p->note, '\0', sizeof(p->note)) == NULL) {
                 ok = false;
                 break;
             }
