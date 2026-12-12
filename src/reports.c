@@ -284,5 +284,6 @@ void reportsMenuUI(const GymSystem *sys) {
             case 5:
                 return;
         }
+        if (navigationRequest == 2) return;
     }
 }
