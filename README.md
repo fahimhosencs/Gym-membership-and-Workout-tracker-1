@@ -138,12 +138,13 @@ gcc -Wall -Wextra -std=c99 -Iinclude src/gui_main.c src/utils.c src/fileio.c src
 3. Add the `include/` directory to the compiler search paths.
 4. Build and run the project.
 
-## Login Information
+## Login and Password Security
 
-- **Default admin password:** `admin123`
-- **Member access:** Use the registered Member ID and phone number.
-
-Change the default admin password before using the application with real member information. The current file-based password storage is intended for this project and should not be treated as production-grade authentication.
+- On first launch, create an administrator password of at least 12 characters. There is no hard-coded default password.
+- New passwords are stored as salted PBKDF2-HMAC-SHA256 hashes (210,000 iterations), not as plaintext.
+- Existing legacy plaintext password files are upgraded to a salted hash after a successful login.
+- Windows builds use the Windows BCrypt cryptography provider. POSIX CLI builds require the OpenSSL development library and link with `-lcrypto`.
+- **Member access:** Use the registered Member ID and phone number. This is basic project-level verification, not strong account authentication.
 
 ## Features
 
