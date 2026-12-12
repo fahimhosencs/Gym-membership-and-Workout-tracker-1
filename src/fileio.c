@@ -8,7 +8,9 @@
 #define DATA_FILE_VERSION 1U
 static const char DATA_FILE_MAGIC[8] = {'G','Y','M','D','A','T','A','1'};
 
-static bool recoverPendingMemberPaymentTransaction(void);
+static bool recoverPendingDatabaseTransaction(void);
+static bool beginDatabaseTransaction(void);
+static bool finishDatabaseTransaction(bool committed);
 static bool copyBinaryFile(const char *srcPath, const char *dstPath);
 
 typedef struct {
