@@ -363,7 +363,11 @@ void getPasswordInput(const char *prompt, char *dest, int maxLen) {
             while ((ch = getchar()) != '\n' && ch != EOF) { }
             dest[0] = '\0';
         } else {
-            trimWhitespace(dest);
+            size_t length = strlen(dest);
+            while (length > 0 &&
+                   (dest[length - 1] == '\n' || dest[length - 1] == '\r')) {
+                dest[--length] = '\0';
+            }
         }
     }
 #endif
