@@ -3,6 +3,7 @@
 #include "utils.h"
 #include "fileio.h"
 #include <math.h>
+#include <limits.h>
 
 
 /* Append a payment transaction and roll back the in-memory ledger on write failure. */
@@ -10,6 +11,7 @@ bool addPaymentRecord(GymSystem *sys, int memberId, double amount,
                       Date date, PlanType plan, const char *note) {
     PaymentRecord record;
     if (!sys || sys->paymentCount < 0 || sys->paymentCount >= MAX_PAYMENTS ||
+        sys->nextPaymentId <= 0 || sys->nextPaymentId == INT_MAX ||
         memberId <= 0 || !isfinite(amount) || amount < 0.0 ||
         plan < PLAN_MONTHLY || plan > PLAN_YEARLY || !isValidDate(date)) {
         return false;
@@ -172,7 +174,8 @@ void renewOrUpgradeMembershipUI(GymSystem *sys) {
 
         if (!addPaymentRecord(sys, m->id, fee, today, selectedPlan, "Membership renewal")) {
             *m = previousMember;
-            saveMembers(sys);
+            /* The atomic helper already rolls persistent files back on failure.
+               Do not issue a standalone save here: it could bypass recovery. */
             printf("\n[-] Could not save the renewal and payment. Previous membership details were restored.\n");
             pauseScreen();
             return;
@@ -270,7 +273,7 @@ void recordPaymentUI(GymSystem *sys) {
     m->lastPaymentDate = paymentDate;
     if (!addPaymentRecord(sys, m->id, amount, paymentDate, m->plan, "Manual payment")) {
         *m = previousMember;
-        saveMembers(sys);
+        /* The atomic helper already rolls persistent files back on failure. */
         printf("\n[-] Could not save the payment. Previous member payment details were restored.\n");
         pauseScreen();
         return;
