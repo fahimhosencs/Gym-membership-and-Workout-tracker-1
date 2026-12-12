@@ -1,4 +1,5 @@
 #include "fileio.h"
+#include "utils.h"
 #include <sys/stat.h>
 #include <errno.h>
 #include <math.h>
@@ -180,10 +181,26 @@ bool loadWorkouts(GymSystem *sys) {
 }
 
 
+
+static bool validPaymentRecord(const PaymentRecord *payment) {
+    return payment &&
+           payment->paymentId > 0 &&
+           payment->memberId > 0 &&
+           isfinite(payment->amount) &&
+           payment->amount >= 0.0 &&
+           isValidDate(payment->date) &&
+           payment->plan >= PLAN_MONTHLY &&
+           payment->plan <= PLAN_YEARLY &&
+           memchr(payment->note, '\0', sizeof(payment->note)) != NULL;
+}
+
 /* Save payment transactions independently of member profile records. */
 bool savePayments(const GymSystem *sys) {
     if (!sys || sys->paymentCount < 0 || sys->paymentCount > MAX_PAYMENTS ||
         sys->nextPaymentId <= 0) return false;
+    for (int i = 0; i < sys->paymentCount; ++i) {
+        if (!validPaymentRecord(&sys->payments[i])) return false;
+    }
 
     initFileStorage();
     char temporaryPath[sizeof(PAYMENTS_FILE) + 8];
@@ -242,10 +259,7 @@ bool loadPayments(GymSystem *sys) {
     if (ok) {
         for (int i = 0; i < count; ++i) {
             const PaymentRecord *p = &sys->payments[i];
-            if (p->paymentId <= 0 || p->memberId <= 0 ||
-                !isfinite(p->amount) || p->amount < 0.0 ||
-                p->plan < PLAN_MONTHLY || p->plan > PLAN_YEARLY ||
-                memchr(p->note, '\0', sizeof(p->note)) == NULL) {
+            if (!validPaymentRecord(p)) {
                 ok = false;
                 break;
             }
