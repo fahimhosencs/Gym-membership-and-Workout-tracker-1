@@ -16,7 +16,6 @@
 #define ADMIN_PASS_FILE "data/admin_pass.dat"
 #define MEMBERS_FILE "data/members.dat"
 #define WORKOUTS_FILE "data/workouts.dat"
-#define DEFAULT_ADMIN_PASSWORD "admin123"
 
 /* Date Structure */
 typedef struct {
