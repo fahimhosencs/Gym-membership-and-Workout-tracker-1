@@ -1,5 +1,7 @@
 #include "fileio.h"
 #include <sys/stat.h>
+#include <errno.h>
+#include <math.h>
 
 #ifdef _WIN32
 #include <direct.h>
@@ -258,6 +260,8 @@ bool loadAllData(GymSystem *sys) {
         sys->workoutCount = 0;
         sys->nextMemberId = 1001;
         sys->nextWorkoutId = 5001;
+        sys->paymentCount = 0;
+        sys->nextPaymentId = 1;
         return false;
     }
     return true;
