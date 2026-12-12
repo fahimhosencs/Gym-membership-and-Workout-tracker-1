@@ -147,6 +147,8 @@ bool loadWorkouts(GymSystem *sys) {
     if (!ok) {
         sys->workoutCount = 0;
         sys->nextWorkoutId = 5001;
+        sys->paymentCount = 0;
+        sys->nextPaymentId = 1;
         return false;
     }
 
@@ -155,11 +157,92 @@ bool loadWorkouts(GymSystem *sys) {
     return true;
 }
 
-/* Save both members and workouts */
+
+/* Save payment transactions independently of member profile records. */
+bool savePayments(const GymSystem *sys) {
+    if (!sys || sys->paymentCount < 0 || sys->paymentCount > MAX_PAYMENTS ||
+        sys->nextPaymentId <= 0) return false;
+
+    initFileStorage();
+    FILE *fp = fopen(PAYMENTS_FILE, "wb");
+    if (!fp) return false;
+
+    bool ok = fwrite(&sys->paymentCount, sizeof(int), 1, fp) == 1 &&
+              fwrite(&sys->nextPaymentId, sizeof(int), 1, fp) == 1;
+    if (ok && sys->paymentCount > 0) {
+        ok = fwrite(sys->payments, sizeof(PaymentRecord),
+                    (size_t)sys->paymentCount, fp) == (size_t)sys->paymentCount;
+    }
+    if (fclose(fp) != 0) ok = false;
+    return ok;
+}
+
+/* Load the ledger. Legacy databases are seeded with each member's latest known payment. */
+bool loadPayments(GymSystem *sys) {
+    if (!sys) return false;
+    initFileStorage();
+
+    FILE *fp = fopen(PAYMENTS_FILE, "rb");
+    if (!fp) {
+        if (errno != ENOENT) return false;
+        sys->paymentCount = 0;
+        sys->nextPaymentId = 1;
+
+        for (int i = 0; i < sys->memberCount && sys->paymentCount < MAX_PAYMENTS; ++i) {
+            const Member *m = &sys->members[i];
+            if (m->lastPaymentAmount <= 0.0 || !isfinite(m->lastPaymentAmount)) continue;
+            PaymentRecord *p = &sys->payments[sys->paymentCount++];
+            memset(p, 0, sizeof(*p));
+            p->paymentId = sys->nextPaymentId++;
+            p->memberId = m->id;
+            p->amount = m->lastPaymentAmount;
+            p->date = m->lastPaymentDate;
+            p->plan = m->plan;
+            strncpy(p->note, "Legacy latest payment", sizeof(p->note) - 1);
+        }
+        return savePayments(sys);
+    }
+
+    int count = 0;
+    int nextId = 1;
+    bool ok = fread(&count, sizeof(int), 1, fp) == 1 &&
+              fread(&nextId, sizeof(int), 1, fp) == 1 &&
+              count >= 0 && count <= MAX_PAYMENTS && nextId > 0;
+    if (ok && count > 0) {
+        ok = fread(sys->payments, sizeof(PaymentRecord), (size_t)count, fp)
+             == (size_t)count;
+    }
+    if (ok) {
+        for (int i = 0; i < count; ++i) {
+            const PaymentRecord *p = &sys->payments[i];
+            if (p->paymentId <= 0 || p->memberId <= 0 ||
+                !isfinite(p->amount) || p->amount < 0.0 ||
+                p->plan < PLAN_MONTHLY || p->plan > PLAN_YEARLY ||
+                memchr(p->note, '\\0', sizeof(p->note)) == NULL) {
+                ok = false;
+                break;
+            }
+        }
+    }
+    if (ferror(fp) || fgetc(fp) != EOF || ferror(fp)) ok = false;
+    if (fclose(fp) != 0) ok = false;
+
+    if (!ok) {
+        sys->paymentCount = 0;
+        sys->nextPaymentId = 1;
+        return false;
+    }
+    sys->paymentCount = count;
+    sys->nextPaymentId = nextId;
+    return true;
+}
+
+/* Save all persistent records. */
 bool saveAllData(const GymSystem *sys) {
-    bool ok1 = saveMembers(sys);
-    bool ok2 = saveWorkouts(sys);
-    return ok1 && ok2;
+    bool okMembers = saveMembers(sys);
+    bool okWorkouts = saveWorkouts(sys);
+    bool okPayments = savePayments(sys);
+    return okMembers && okWorkouts && okPayments;
 }
 
 /* Load both members and workouts */
@@ -168,7 +251,8 @@ bool loadAllData(GymSystem *sys) {
 
     bool okMembers = loadMembers(sys);
     bool okWorkouts = loadWorkouts(sys);
-    if (!okMembers || !okWorkouts) {
+    bool okPayments = okMembers && okWorkouts ? loadPayments(sys) : false;
+    if (!okMembers || !okWorkouts || !okPayments) {
         /* Never continue with a partially loaded database. */
         sys->memberCount = 0;
         sys->workoutCount = 0;
