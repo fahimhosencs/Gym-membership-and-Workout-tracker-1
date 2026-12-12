@@ -181,7 +181,8 @@ void searchMemberUI(const GymSystem *sys) {
     printf(" 3. Back to Menu\n");
     printf("--------------------------------------------------\n");
 
-    int choice = getIntInput("Select Option (1-3): ", 1, 3);
+    int choice = getIntInput("Select Option (1-3): ", 1, 3);    int choice = getMenuChoice("Select Option (1-3) — B to go back: ", 1, 3);
+    if (choice == -1) return;
     if (choice == 3) return;
 
     if (choice == 1) {
