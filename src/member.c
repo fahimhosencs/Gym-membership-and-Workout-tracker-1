@@ -3,6 +3,7 @@
 #include "utils.h"
 #include "fileio.h"
 #include <ctype.h>
+#include <limits.h>
 
 /* Lookup member index by ID */
 int findMemberIndexById(const GymSystem *sys, int id) {
@@ -69,7 +70,8 @@ void displayMemberRow(const Member *m) {
 
 /* Add a new member */
 void addMemberUI(GymSystem *sys) {
-    if (sys->memberCount >= MAX_MEMBERS) {
+    if (sys->memberCount >= MAX_MEMBERS || sys->nextMemberId <= 0 ||
+        sys->nextMemberId == INT_MAX) {
         printf("\n[-] Error: Member capacity reached (%d max).\n", MAX_MEMBERS);
         pauseScreen();
         return;
@@ -118,7 +120,6 @@ void addMemberUI(GymSystem *sys) {
                           newMember.lastPaymentDate, newMember.plan, "Initial membership payment")) {
         sys->memberCount--;
         sys->nextMemberId--;
-        saveMembers(sys);
         printf("\n[-] Could not save the member and initial payment. Registration was cancelled.\n");
         pauseScreen();
         return;
