@@ -1,49 +1,97 @@
 #include "auth.h"
 #include "utils.h"
 
-/* Ensure admin password file exists, default to 'admin123' if not */
+/*
+ * Passwords are still stored as plain text for compatibility with existing
+ * project data. This is not suitable for production use; use a salted
+ * password-hashing library before deploying the application.
+ */
+
+/* Create the default password file only when it does not already exist. */
 void initAdminPassword(void) {
     FILE *fp = fopen(ADMIN_PASS_FILE, "rb");
-    if (!fp) {
-        fp = fopen(ADMIN_PASS_FILE, "wb");
-        if (fp) {
-            char defaultPass[] = DEFAULT_ADMIN_PASSWORD;
-            fwrite(defaultPass, sizeof(char), sizeof(defaultPass), fp);
-            fclose(fp);
-        }
-    } else {
+    if (fp) {
         fclose(fp);
+        return;
     }
-}
 
-/* Verify entered password against saved password */
-bool verifyAdminPassword(const char *inputPassword) {
-    FILE *fp = fopen(ADMIN_PASS_FILE, "rb");
-    char storedPass[64] = {0};
+    fp = fopen(ADMIN_PASS_FILE, "wb");
     if (!fp) {
-        /* Fall back to default password if file read fails */
-        return (strcmp(inputPassword, DEFAULT_ADMIN_PASSWORD) == 0);
+        return;
     }
-    fread(storedPass, sizeof(char), sizeof(storedPass) - 1, fp);
-    fclose(fp);
-    trimWhitespace(storedPass);
-    return (strcmp(inputPassword, storedPass) == 0);
+
+    {
+        const char defaultPass[] = DEFAULT_ADMIN_PASSWORD;
+        bool writeOk = (fwrite(defaultPass, 1, sizeof(defaultPass), fp) == sizeof(defaultPass));
+        bool closeOk = (fclose(fp) == 0);
+        if (!writeOk || !closeOk) {
+            /* A partial file must never be treated as a valid credential. */
+            remove(ADMIN_PASS_FILE);
+        }
+    }
 }
 
-/* Change password */
+/* Read and verify one complete, NUL-terminated password file. */
+bool verifyAdminPassword(const char *inputPassword) {
+    FILE *fp;
+    char storedPass[64] = {0};
+    size_t bytesRead;
+    int extraByte;
+    bool readOk;
+    bool closeOk;
+    size_t i;
+
+    if (!inputPassword || inputPassword[0] == '\0') {
+        return false;
+    }
+
+    fp = fopen(ADMIN_PASS_FILE, "rb");
+    if (!fp) {
+        /* Fail closed: an unreadable/missing file must not grant default access. */
+        return false;
+    }
+
+    bytesRead = fread(storedPass, 1, sizeof(storedPass), fp);
+    readOk = (ferror(fp) == 0);
+    extraByte = fgetc(fp);
+    closeOk = (fclose(fp) == 0);
+
+    if (!readOk || !closeOk || extraByte != EOF ||
+        bytesRead < 2 || bytesRead >= sizeof(storedPass) ||
+        storedPass[bytesRead - 1] != '\0') {
+        return false;
+    }
+
+    /* Reject embedded NUL bytes and malformed trailing data. */
+    for (i = 0; i + 1 < bytesRead; ++i) {
+        if (storedPass[i] == '\0') {
+            return false;
+        }
+    }
+
+    trimWhitespace(storedPass);
+    return (storedPass[0] != '\0' &&
+            strcmp(inputPassword, storedPass) == 0);
+}
+
+/* Change password after verifying the current credential. */
 bool changeAdminPassword(void) {
-    char currentPass[64];
+    char currentPass[64] = {0};
+    char newPass[64] = {0};
+    char confirmPass[64] = {0};
+    FILE *fp;
+    bool writeOk;
+    bool closeOk;
+
     getPasswordInput("Enter current admin password: ", currentPass, sizeof(currentPass));
     if (!verifyAdminPassword(currentPass)) {
         printf("\n[-] Authentication failed! Current password incorrect.\n");
         return false;
     }
 
-    char newPass[64];
-    char confirmPass[64];
-    getPasswordInput("Enter new admin password (min 4 characters): ", newPass, sizeof(newPass));
-    if (strlen(newPass) < 4) {
-        printf("\n[-] Password too short! Must be at least 4 characters.\n");
+    getPasswordInput("Enter new admin password (min 8 characters): ", newPass, sizeof(newPass));
+    if (strlen(newPass) < 8) {
+        printf("\n[-] Password too short! Must be at least 8 characters.\n");
         return false;
     }
 
@@ -53,21 +101,25 @@ bool changeAdminPassword(void) {
         return false;
     }
 
-    FILE *fp = fopen(ADMIN_PASS_FILE, "wb");
+    fp = fopen(ADMIN_PASS_FILE, "wb");
     if (!fp) {
         printf("\n[-] Error: Failed to write to password storage file.\n");
         return false;
     }
-    fwrite(newPass, sizeof(char), strlen(newPass) + 1, fp);
-    fclose(fp);
+
+    writeOk = (fwrite(newPass, 1, strlen(newPass) + 1, fp) == strlen(newPass) + 1);
+    closeOk = (fclose(fp) == 0);
+    if (!writeOk || !closeOk) {
+        printf("\n[-] Error: Password could not be saved completely.\n");
+        return false;
+    }
 
     printf("\n[+] Admin password changed successfully!\n");
     return true;
 }
 
-/* Prompt login dialog with up to 3 attempts */
+/* Prompt login dialog with up to 3 attempts. */
 bool promptAdminLogin(void) {
-    initAdminPassword();
     char password[64];
     int attempts = 3;
 
@@ -85,17 +137,19 @@ bool promptAdminLogin(void) {
             printf("\nReturning to Main Menu...\n");
             return false;
         }
+
         if (verifyAdminPassword(password)) {
             printf("\n[+] Access Granted! Welcome Admin.\n");
             return true;
+        }
+
+        attempts--;
+        if (attempts > 0) {
+            printf("[-] Invalid password. Remaining attempts: %d\n", attempts);
         } else {
-            attempts--;
-            if (attempts > 0) {
-                printf("[-] Invalid password. Remaining attempts: %d\n", attempts);
-            } else {
-                printf("[-] Too many failed attempts. Returning to Main Menu.\n");
-            }
+            printf("[-] Too many failed attempts. Returning to Main Menu.\n");
         }
     }
+
     return false;
 }
