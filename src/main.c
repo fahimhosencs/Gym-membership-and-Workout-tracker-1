@@ -35,6 +35,7 @@ static void memberManagementMenu(GymSystem *sys) {
             case 6: return;
         }
         if (navigationRequest == 2) return;
+        if (navigationRequest == 1) navigationRequest = 0;
     }
 }
 
@@ -162,6 +163,7 @@ static void memberPortalMenu(GymSystem *sys) {
             case 6:
                 return;
         }
+        if (navigationRequest == 1) navigationRequest = 0;
     }
 }
 
@@ -203,6 +205,7 @@ static void adminDashboard(GymSystem *sys) {
                 return;
         }
         if (navigationRequest == 2) { navigationRequest = 0; return; }
+        if (navigationRequest == 1) navigationRequest = 0;
     }
 }
 
