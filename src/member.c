@@ -114,10 +114,13 @@ void addMemberUI(GymSystem *sys) {
     sys->memberCount++;
     sys->nextMemberId++;
 
-    if (!saveMembers(sys)) {
+    if (!saveMembers(sys) ||
+        !addPaymentRecord(sys, newMember.id, newMember.lastPaymentAmount,
+                          newMember.lastPaymentDate, newMember.plan, "Initial membership payment")) {
         sys->memberCount--;
         sys->nextMemberId--;
-        printf("\n[-] Could not save the new member. Registration was cancelled.\n");
+        saveMembers(sys);
+        printf("\n[-] Could not save the member and initial payment. Registration was cancelled.\n");
         pauseScreen();
         return;
     }
