@@ -63,6 +63,7 @@ teamkangs/
 |   ├── members_backup.dat
 |   ├── workouts_backup.dat
 |   └── payments_backup.dat
+|   └── payments_backup.dat
 |
 ├── include/
 |   ├── common.h
@@ -186,7 +187,8 @@ The application includes four membership plans:
 - View a summary of gym activity.
 - Export a gym summary to `gym_summary_report.txt`.
 - Export an individual member report to `member_report_<id>.txt`.
-- Store a separate payment transaction history, including initial fees, renewals, and manual payments.\n- Create backups of member, workout, and payment data.
+- Store a separate payment transaction history, including initial fees, renewals, and manual payments.
+- Use versioned binary data headers while retaining compatibility with the previous file format.\n- Create backups of member, workout, and payment data.
 
 ## Notes
 
