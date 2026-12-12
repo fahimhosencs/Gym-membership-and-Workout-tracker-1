@@ -131,12 +131,18 @@ void renewOrUpgradeMembershipUI(GymSystem *sys) {
     printf("\nConfirm payment of $%.2f?\n 1. Yes, process payment\n 2. Cancel\n", fee);
     int confirm = getIntInput("Choice (1-2): ", 1, 2);
     if (confirm == 1) {
+        Member previousMember = *m;
         m->plan = selectedPlan;
         m->expiryDate = newExpiry;
         m->lastPaymentAmount = fee;
         m->lastPaymentDate = today;
 
-        saveMembers(sys);
+        if (!saveMembers(sys)) {
+            *m = previousMember;
+            printf("\n[-] Could not save the renewal. Previous membership details were restored.\n");
+            pauseScreen();
+            return;
+        }
         printf("\n[+] Membership successfully renewed/upgraded!\n");
         displayMemberCard(m);
     } else {
@@ -225,9 +231,15 @@ void recordPaymentUI(GymSystem *sys) {
     Date paymentDate;
     getDateInput("Payment Date", &paymentDate);
 
+    Member previousMember = *m;
     m->lastPaymentAmount = amount;
     m->lastPaymentDate = paymentDate;
-    saveMembers(sys);
+    if (!saveMembers(sys)) {
+        *m = previousMember;
+        printf("\n[-] Could not save the payment. Previous member payment details were restored.\n");
+        pauseScreen();
+        return;
+    }
 
     printf("\n[+] Payment of $%.2f recorded successfully for Member %s (ID %d)!\n", amount, m->name, m->id);
     pauseScreen();
