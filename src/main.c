@@ -218,7 +218,10 @@ int main(void) {
     memset(&systemState, 0, sizeof(GymSystem));
 
     initFileStorage();
-    initAdminPassword();
+    if (!initAdminPassword() && !setupAdminPassword()) {
+        fprintf(stderr, "[-] Administrator password setup failed. Application startup stopped.\\n");
+        return EXIT_FAILURE;
+    }
 
     /* Load persistent binary data */
     if (!loadAllData(&systemState)) {
