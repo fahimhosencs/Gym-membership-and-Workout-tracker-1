@@ -213,12 +213,13 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
                 int previousNextId = g_sys.nextMemberId;
                 g_sys.members[g_sys.memberCount++] = m;
                 g_sys.nextMemberId++;
-                if (!saveMembers(&g_sys) ||
-                    !addPaymentRecord(&g_sys, m.id, m.lastPaymentAmount,
+                /* The payment helper journals both member and payment files.
+                   Avoid a separate member save so a crash cannot persist a member
+                   without the matching initial payment transaction. */
+                if (!addPaymentRecord(&g_sys, m.id, m.lastPaymentAmount,
                                       m.lastPaymentDate, m.plan, "Initial membership payment")) {
                     g_sys.memberCount = previousCount;
                     g_sys.nextMemberId = previousNextId;
-                    saveMembers(&g_sys);
                     MessageBox(hDlg, "The member and initial payment could not be saved. Registration was cancelled.", "Save Error", MB_OK | MB_ICONERROR);
                     return TRUE;
                 }
