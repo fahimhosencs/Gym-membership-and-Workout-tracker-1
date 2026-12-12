@@ -7,7 +7,7 @@ A C-based application for managing gym members, membership plans, payments, and 
 - **Team:** Council of Kangs
 - **Language:** C (C99)
 - **GUI:** Windows API (Win32)
-- **Storage:** Binary files
+- **Storage:** Binary files (member, workout, and payment transaction records)
 
 ### Team Members
 
@@ -142,7 +142,7 @@ gcc -Wall -Wextra -std=c99 -Iinclude src/gui_main.c src/utils.c src/fileio.c src
 
 - On first launch, create an administrator password of at least 12 characters. There is no hard-coded default password.
 - New passwords are stored as salted PBKDF2-HMAC-SHA256 hashes (210,000 iterations), not as plaintext.
-- Existing legacy plaintext password files are upgraded to a salted hash after a successful login.
+- Existing legacy plaintext password files are upgraded to a salted hash after a successful login.\n- When upgrading an older database, the new payment ledger is seeded with each member's latest saved payment; older historical transactions cannot be reconstructed.
 - Windows builds use the Windows BCrypt cryptography provider. POSIX CLI builds require the OpenSSL development library and link with `-lcrypto`.
 - **Member access:** Use the registered Member ID and phone number. This is basic project-level verification, not strong account authentication.
 
@@ -183,7 +183,7 @@ The application includes four membership plans:
 - View a summary of gym activity.
 - Export a gym summary to `gym_summary_report.txt`.
 - Export an individual member report to `member_report_<id>.txt`.
-- Create backups of member and workout data.
+- Store a separate payment transaction history, including initial fees, renewals, and manual payments.\n- Create backups of member, workout, and payment data.
 
 ## Notes
 
