@@ -1,5 +1,6 @@
 #define _WIN32_WINNT 0x0501
 #include <windows.h>
+#include <limits.h>
 #include <commctrl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -188,7 +189,8 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
                 }
                 PlanType plan = (PlanType)(pIdx + 1);
 
-                if (g_sys.memberCount >= MAX_MEMBERS) {
+                if (g_sys.memberCount >= MAX_MEMBERS || g_sys.nextMemberId <= 0 ||
+                    g_sys.nextMemberId == INT_MAX) {
                     MessageBox(hDlg, "Database is full. Cannot add more members.", "Error", MB_OK | MB_ICONERROR);
                     EndDialog(hDlg, IDCANCEL);
                     return TRUE;
@@ -981,7 +983,8 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 }
 
                 case ID_BTN_LOG_WORKOUT: {
-                    if (g_sys.workoutCount >= MAX_WORKOUTS) {
+                    if (g_sys.workoutCount >= MAX_WORKOUTS || g_sys.nextWorkoutId <= 0 ||
+                        g_sys.nextWorkoutId == INT_MAX) {
                         MessageBox(hWnd, "Workout storage capacity reached.", "Error", MB_OK | MB_ICONERROR);
                         break;
                     }
