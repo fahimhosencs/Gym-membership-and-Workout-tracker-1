@@ -109,15 +109,21 @@ void clearScreen(void) {
 /* Navigation request shared by console screens. */
 int navigationRequest = 0;
 
-/* Enter continues, B returns, and M opens the main menu. */
+/* Display a separate navigation section for every result screen. */
+void printNavigationOptions(void) {
+    printf("\n--- Navigation ---\\n 0. Previous Section\\n 9. Return to Main Menu\\n");
+}
+
+/* Enter continues, 0/B returns, and 9/M opens the main menu. */
 void pauseScreen(void) {
     char input[32];
-    printf("\n[Enter] Continue | [B] Back | [M] Main Menu: ");
+    printNavigationOptions();
+    printf("Select navigation option, or press Enter to continue: ");
     if (!fgets(input, sizeof(input), stdin)) return;
     trimWhitespace(input);
-    if (strcmp(input, "b") == 0 || strcmp(input, "B") == 0) {
+    if (strcmp(input, "0") == 0 || strcmp(input, "b") == 0 || strcmp(input, "B") == 0) {
         navigationRequest = 1;
-    } else if (strcmp(input, "m") == 0 || strcmp(input, "M") == 0) {
+    } else if (strcmp(input, "9") == 0 || strcmp(input, "m") == 0 || strcmp(input, "M") == 0) {
         navigationRequest = 2;
     }
 }
@@ -209,16 +215,16 @@ int getMenuChoice(const char *prompt, int minVal, int maxVal) {
             return -1;
         }
         trimWhitespace(buffer);
-        if ((buffer[0] == 'b' || buffer[0] == 'B') && buffer[1] == '\0') return -1;
-        if ((buffer[0] == 'm' || buffer[0] == 'M') && buffer[1] == '\0') return -2;
+        if ((buffer[0] == 'b' || buffer[0] == 'B' || buffer[0] == '0') && buffer[1] == '\0') return -1;
+        if ((buffer[0] == 'm' || buffer[0] == 'M' || buffer[0] == '9') && buffer[1] == '\0') return -2;
         if (buffer[0] == '\0') {
-            printf("Enter a menu number, or press B to go back.\n");
+            printf("Enter a menu number, 0 for Previous Section, or 9 for Main Menu.\n");
             continue;
         }
         char *endptr;
         long parsed = strtol(buffer, &endptr, 10);
         if (*endptr != '\0' || parsed < minVal || parsed > maxVal) {
-            printf("Invalid choice. Enter %d-%d, B for Back, or M for Main Menu.\n", minVal, maxVal);
+            printf("Invalid choice. Enter %d-%d, 0 for Previous Section, or 9 for Main Menu.\n", minVal, maxVal);
             continue;
         }
         return (int)parsed;
