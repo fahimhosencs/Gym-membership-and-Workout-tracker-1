@@ -309,10 +309,11 @@ void deleteMemberUI(GymSystem *sys) {
 
     int confirm = getIntInput("Choice (1-2): ", 1, 2);
     if (confirm == 1) {
+        int previousActiveState = m->isActive;
         m->isActive = 0;
         if (!saveMembers(sys)) {
-            m->isActive = 1;
-            printf("\n[-] Could not save deletion. Member record remains active.\n");
+            m->isActive = previousActiveState;
+            printf("\n[-] Could not save deletion. The previous member status was restored.\n");
         } else {
             printf("\n[+] Member ID %d has been removed.\n", id);
         }
