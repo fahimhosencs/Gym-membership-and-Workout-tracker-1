@@ -673,27 +673,87 @@ bool saveMemberAndPaymentsAtomically(const GymSystem *sys) {
     return finishDatabaseTransaction(true);
 }
 
-/* Create backup of existing data files */
+/* A single archive keeps all three database snapshots in one atomic file. */
+typedef struct {
+    char magic[8];
+    uint32_t version;
+    uint64_t membersSize;
+    uint64_t workoutsSize;
+    uint64_t paymentsSize;
+} BackupArchiveHeader;
+
+static bool getBackupFileSize(const char *path, uint64_t *sizeOut) {
+    FILE *fp = fopen(path, "rb");
+    if (!fp) return false;
+    bool ok = fseek(fp, 0, SEEK_END) == 0;
+    long size = ok ? ftell(fp) : -1L;
+    if (size < 0) ok = false;
+    if (fclose(fp) != 0) ok = false;
+    if (!ok) return false;
+    *sizeOut = (uint64_t)size;
+    return true;
+}
+
+static bool appendBackupFile(FILE *archive, const char *path, uint64_t expectedSize) {
+    FILE *src = fopen(path, "rb");
+    if (!src) return false;
+
+    unsigned char buffer[8192];
+    uint64_t copied = 0;
+    bool ok = true;
+    while (copied < expectedSize) {
+        size_t wanted = expectedSize - copied > sizeof(buffer)
+                      ? sizeof(buffer) : (size_t)(expectedSize - copied);
+        size_t got = fread(buffer, 1, wanted, src);
+        if (got == 0 || fwrite(buffer, 1, got, archive) != got) {
+            ok = false;
+            break;
+        }
+        copied += (uint64_t)got;
+    }
+    if (ferror(src) || copied != expectedSize) ok = false;
+    if (fclose(src) != 0) ok = false;
+    return ok;
+}
+
+/* Create one consistent, atomically-published backup bundle. */
 bool createDataBackup(void) {
-    /* Never back up a partially written database while recovery is pending. */
     if (!recoverPendingDatabaseTransaction()) {
-        printf("[-] Backup cancelled: pending database recovery could not be completed.\n");
+        printf("[-] Backup cancelled: pending database recovery could not be completed.\\n");
         return false;
     }
 
-    bool membersOk = copyBinaryFile(MEMBERS_FILE, "data/members_backup.dat");
-    bool workoutsOk = copyBinaryFile(WORKOUTS_FILE, "data/workouts_backup.dat");
-    bool paymentsOk = copyBinaryFile(PAYMENTS_FILE, "data/payments_backup.dat");
+    BackupArchiveHeader header;
+    memset(&header, 0, sizeof(header));
+    memcpy(header.magic, "GYMBKUP1", 8);
+    header.version = 1;
 
-    if (membersOk && workoutsOk && paymentsOk) {
-        printf("[+] Complete database backup created in 'data/' (members, workouts, payments).\n");
-        return true;
-    }
-    if (membersOk || workoutsOk || paymentsOk) {
-        printf("[!] Partial backup created. Check all three backup files.\n");
+    if (!getBackupFileSize(MEMBERS_FILE, &header.membersSize) ||
+        !getBackupFileSize(WORKOUTS_FILE, &header.workoutsSize) ||
+        !getBackupFileSize(PAYMENTS_FILE, &header.paymentsSize)) {
+        printf("[-] Backup cancelled: one or more database files are unavailable.\\n");
         return false;
     }
 
-    printf("[-] No complete data backup could be created.\n");
-    return false;
+    const char *backupPath = "data/database_backup.dat";
+    const char *temporaryPath = "data/database_backup.dat.tmp";
+    FILE *archive = fopen(temporaryPath, "wb");
+    if (!archive) return false;
+
+    bool ok = fwrite(&header, sizeof(header), 1, archive) == 1;
+    if (ok) ok = appendBackupFile(archive, MEMBERS_FILE, header.membersSize);
+    if (ok) ok = appendBackupFile(archive, WORKOUTS_FILE, header.workoutsSize);
+    if (ok) ok = appendBackupFile(archive, PAYMENTS_FILE, header.paymentsSize);
+    if (fflush(archive) != 0) ok = false;
+    if (fclose(archive) != 0) ok = false;
+
+    if (ok) ok = replaceFileAtomically(temporaryPath, backupPath);
+    if (!ok) {
+        remove(temporaryPath);
+        printf("[-] Backup failed. The previous complete backup was preserved.\\n");
+        return false;
+    }
+
+    printf("[+] Complete atomic database backup created: '%s'.\\n", backupPath);
+    return true;
 }
