@@ -187,7 +187,7 @@ static void adminDashboard(GymSystem *sys) {
         printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getMenuChoice("Select Option: ", 1, 7);
+        int choice = getMenuChoice("Select Option: ", 1, 8);
         if (choice == -1 || choice == -2) return;
         switch (choice) {
             case 1: memberManagementMenu(sys); break;
@@ -206,6 +206,17 @@ static void adminDashboard(GymSystem *sys) {
                 break;
             case 7:
                 return;
+            case 8:
+                clearScreen();
+                printf("WARNING: This replaces current members, workouts, and payments with the saved backup.\\n");
+                if (getIntInput("Enter 1 to confirm restore, 0 to cancel: ", 0, 1) == 1) {
+                    if (restoreDataBackup(sys)) printf("[+] Backup restore completed.\\n");
+                    else printf("[-] Restore failed. Current data was preserved or recovery will run at next startup.\\n");
+                } else {
+                    printf("Restore cancelled.\\n");
+                }
+                pauseScreen();
+                break;
         }
         if (navigationRequest == 2) { navigationRequest = 0; return; }
         if (navigationRequest == 1) navigationRequest = 0;
