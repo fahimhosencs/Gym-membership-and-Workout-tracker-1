@@ -20,9 +20,12 @@ static void memberManagementMenu(GymSystem *sys) {
         printf(" 4. Update Member Details\n");
         printf(" 5. Delete Member Record\n");
         printf(" 6. Back to Admin Menu\n");
+        printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-6): ", 1, 6);
+        int choice = getMenuChoice("Select Option: ", 1, 6);
+        if (choice == -1) return;
+        if (choice == -2) { navigationRequest = 2; return; }
         switch (choice) {
             case 1: addMemberUI(sys); break;
             case 2: viewAllMembersUI(sys); break;
@@ -46,9 +49,12 @@ static void membershipPlansMenu(GymSystem *sys) {
         printf(" 3. Filter Members by Status (Active/Expiring/Expired)\n");
         printf(" 4. Record Payment / Adjust Fee\n");
         printf(" 5. Back to Admin Menu\n");
+        printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-5): ", 1, 5);
+        int choice = getMenuChoice("Select Option: ", 1, 5);
+        if (choice == -1) return;
+        if (choice == -2) { navigationRequest = 2; return; }
         switch (choice) {
             case 1:
                 clearScreen();
@@ -75,9 +81,12 @@ static void workoutTrackerMenu(GymSystem *sys) {
         printf(" 3. View Personal Bests (PRs)\n");
         printf(" 4. Delete an Erroneous Workout Log\n");
         printf(" 5. Back to Admin Menu\n");
+        printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-5): ", 1, 5);
+        int choice = getMenuChoice("Select Option: ", 1, 5);
+        if (choice == -1) return;
+        if (choice == -2) { navigationRequest = 2; return; }
         switch (choice) {
             case 1: logWorkoutUI(sys, 0); break;
             case 2: viewWorkoutHistoryUI(sys, 0); break;
@@ -123,9 +132,12 @@ static void memberPortalMenu(GymSystem *sys) {
         printf(" 4. View My Personal Bests (PRs)\n");
         printf(" 5. Export My Fitness Report to File\n");
         printf(" 6. Logout to Main Menu\n");
+        printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-6): ", 1, 6);
+        int choice = getMenuChoice("Select Option: ", 1, 6);
+        if (choice == -1) return;
+        if (choice == -2) return;
         switch (choice) {
             case 1:
                 clearScreen();
@@ -164,9 +176,11 @@ static void adminDashboard(GymSystem *sys) {
         printf(" 5. Create Data Backup\n");
         printf(" 6. Change Admin Password\n");
         printf(" 7. Logout to Main Menu\n");
+        printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-7): ", 1, 7);
+        int choice = getMenuChoice("Select Option: ", 1, 7);
+        if (choice == -1 || choice == -2) return;
         switch (choice) {
             case 1: memberManagementMenu(sys); break;
             case 2: membershipPlansMenu(sys); break;
@@ -185,6 +199,7 @@ static void adminDashboard(GymSystem *sys) {
             case 7:
                 return;
         }
+        if (navigationRequest == 2) { navigationRequest = 0; return; }
     }
 }
 
