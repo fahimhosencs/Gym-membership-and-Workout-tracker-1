@@ -825,9 +825,9 @@ bool restoreDataBackup(GymSystem *sys) {
     const uint64_t maxMembers = sizeof(DataFileHeader) + (uint64_t)MAX_MEMBERS * sizeof(Member);
     const uint64_t maxWorkouts = sizeof(DataFileHeader) + (uint64_t)MAX_WORKOUTS * sizeof(WorkoutLog);
     const uint64_t maxPayments = sizeof(DataFileHeader) + (uint64_t)MAX_PAYMENTS * sizeof(PaymentRecord);
-    if (ok && (header.membersSize < sizeof(DataFileHeader) || header.membersSize > maxMembers ||
-               header.workoutsSize < sizeof(DataFileHeader) || header.workoutsSize > maxWorkouts ||
-               header.paymentsSize < sizeof(DataFileHeader) || header.paymentsSize > maxPayments))
+    if (ok && (header.membersSize < 2U * sizeof(int) || header.membersSize > maxMembers ||
+               header.workoutsSize < 2U * sizeof(int) || header.workoutsSize > maxWorkouts ||
+               header.paymentsSize < 2U * sizeof(int) || header.paymentsSize > maxPayments))
         ok = false;
     if (ok && (header.membersSize > UINT64_MAX - header.workoutsSize ||
                header.membersSize + header.workoutsSize > UINT64_MAX - header.paymentsSize))
