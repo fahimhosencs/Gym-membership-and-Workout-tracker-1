@@ -1207,6 +1207,143 @@ static bool promptAdminLoginGUI(HINSTANCE hInstance) {
     return g_guiLoginGranted;
 }
 
+
+/* ========================================================================= */
+/* FIRST-RUN ADMIN PASSWORD SETUP                                            */
+/* ========================================================================= */
+#define ID_SETUP_PASSWORD  2010
+#define ID_SETUP_CONFIRM   2011
+#define ID_SETUP_SUBMIT    2012
+
+static HWND g_hSetupPassword = NULL;
+static HWND g_hSetupConfirm = NULL;
+static bool g_guiSetupGranted = false;
+
+static LRESULT CALLBACK AdminSetupWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    (void)lParam;
+    switch (msg) {
+        case WM_CREATE:
+            CreateWindowEx(0, "STATIC", "Create an administrator password (at least 12 characters):",
+                WS_CHILD | WS_VISIBLE, 20, 15, 360, 22,
+                hWnd, NULL, g_hInstance, NULL);
+            g_hSetupPassword = CreateWindowEx(WS_EX_CLIENTEDGE, "EDIT", "",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_AUTOHSCROLL,
+                20, 42, 340, 26, hWnd, (HMENU)(INT_PTR)ID_SETUP_PASSWORD,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "STATIC", "Confirm password:",
+                WS_CHILD | WS_VISIBLE, 20, 78, 300, 22,
+                hWnd, NULL, g_hInstance, NULL);
+            g_hSetupConfirm = CreateWindowEx(WS_EX_CLIENTEDGE, "EDIT", "",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_AUTOHSCROLL,
+                20, 103, 340, 26, hWnd, (HMENU)(INT_PTR)ID_SETUP_CONFIRM,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "BUTTON", "Save Password",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                20, 145, 160, 32, hWnd, (HMENU)(INT_PTR)ID_SETUP_SUBMIT,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "BUTTON", "Cancel",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                200, 145, 160, 32, hWnd, (HMENU)(INT_PTR)IDCANCEL,
+                g_hInstance, NULL);
+            SetFocus(g_hSetupPassword);
+            return 0;
+
+        case WM_COMMAND:
+            if (LOWORD(wParam) == ID_SETUP_SUBMIT && HIWORD(wParam) == BN_CLICKED) {
+                char password[64] = {0};
+                char confirmation[64] = {0};
+                GetWindowText(g_hSetupPassword, password, sizeof(password));
+                GetWindowText(g_hSetupConfirm, confirmation, sizeof(confirmation));
+
+                if (strlen(password) < 12) {
+                    MessageBox(hWnd, "Password must contain at least 12 characters.",
+                               "Password Validation", MB_OK | MB_ICONWARNING);
+                } else if (strcmp(password, confirmation) != 0) {
+                    MessageBox(hWnd, "The passwords do not match.",
+                               "Password Validation", MB_OK | MB_ICONWARNING);
+                } else if (!setAdminPassword(password)) {
+                    MessageBox(hWnd, "Could not securely save the password. Check the data folder and cryptography support.",
+                               "Setup Error", MB_OK | MB_ICONERROR);
+                } else {
+                    g_guiSetupGranted = true;
+                    SecureZeroMemory(password, sizeof(password));
+                    SecureZeroMemory(confirmation, sizeof(confirmation));
+                    DestroyWindow(hWnd);
+                    return 0;
+                }
+
+                SecureZeroMemory(password, sizeof(password));
+                SecureZeroMemory(confirmation, sizeof(confirmation));
+                SetWindowText(g_hSetupPassword, "");
+                SetWindowText(g_hSetupConfirm, "");
+                SetFocus(g_hSetupPassword);
+                return 0;
+            }
+            if (LOWORD(wParam) == IDCANCEL) {
+                DestroyWindow(hWnd);
+                return 0;
+            }
+            break;
+
+        case WM_CLOSE:
+            DestroyWindow(hWnd);
+            return 0;
+    }
+    return DefWindowProc(hWnd, msg, wParam, lParam);
+}
+
+static bool promptAdminPasswordSetupGUI(HINSTANCE hInstance) {
+    const char *className = "GymTrackerAdminSetupClass";
+    WNDCLASSEX wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = AdminSetupWndProc;
+    wc.hInstance = hInstance;
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = className;
+
+    if (!RegisterClassEx(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        MessageBox(NULL, "Could not register the password setup window.",
+                   "Setup Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    g_guiSetupGranted = false;
+    g_hSetupPassword = NULL;
+    g_hSetupConfirm = NULL;
+
+    HWND hSetup = CreateWindowEx(
+        WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
+        className, "Gym Tracker - First-Run Password Setup",
+        WS_CAPTION | WS_SYSMENU,
+        (GetSystemMetrics(SM_CXSCREEN) - 410) / 2,
+        (GetSystemMetrics(SM_CYSCREEN) - 230) / 2,
+        410, 230, NULL, NULL, hInstance, NULL);
+
+    if (!hSetup) {
+        MessageBox(NULL, "Could not create the password setup window.",
+                   "Setup Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    ShowWindow(hSetup, SW_SHOW);
+    UpdateWindow(hSetup);
+
+    MSG msg;
+    while (IsWindow(hSetup)) {
+        BOOL result = GetMessage(&msg, NULL, 0, 0);
+        if (result <= 0) {
+            if (result == 0) PostQuitMessage((int)msg.wParam);
+            if (IsWindow(hSetup)) DestroyWindow(hSetup);
+            break;
+        }
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
+    return g_guiSetupGranted;
+}
+
 /* ========================================================================= */
 /* WINMAIN ENTRY POINT                                                       */
 /* ========================================================================= */
@@ -1224,7 +1361,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     InitCommonControlsEx(&icex);
 
     initFileStorage();
-    initAdminPassword();
+    if (!initAdminPassword() && !promptAdminPasswordSetupGUI(hInstance)) {
+        return 0;
+    }
 
     /* Do not initialize or expose the admin dashboard until login succeeds. */
     if (!promptAdminLoginGUI(hInstance)) {
