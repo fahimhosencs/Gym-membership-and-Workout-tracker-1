@@ -58,9 +58,11 @@ teamkangs/
 ├── data/
 |   ├── members.dat
 |   ├── workouts.dat
+|   ├── payments.dat
 |   ├── admin_pass.dat
 |   ├── members_backup.dat
-|   └── workouts_backup.dat
+|   ├── workouts_backup.dat
+|   └── payments_backup.dat
 |
 ├── include/
 |   ├── common.h
