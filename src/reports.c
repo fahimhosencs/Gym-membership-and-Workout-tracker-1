@@ -115,7 +115,6 @@ void exportGymSummaryReportToFile(const GymSystem *sys) {
     for (int i = 0; i < sys->memberCount; i++) {
         if (!sys->members[i].isActive) continue;
         totalMembers++;
-        totalRevenue += sys->members[i].lastPaymentAmount;
 
         MembershipStatus st = getMembershipStatus(sys->members[i].expiryDate);
         if (st == STATUS_ACTIVE) activeMembers++;
