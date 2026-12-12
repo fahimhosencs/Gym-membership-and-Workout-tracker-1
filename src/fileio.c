@@ -66,7 +66,7 @@ bool loadMembers(GymSystem *sys) {
              == (size_t)count;
     }
 
-    if (ferror(fp) || fgetc(fp) != EOF) {
+    if (ferror(fp) || fgetc(fp) != EOF || ferror(fp)) {
         ok = false;
     }
     if (fclose(fp) != 0) {
