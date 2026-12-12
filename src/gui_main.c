@@ -1032,6 +1032,141 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 }
 
 /* ========================================================================= */
+/* GUI ADMIN LOGIN                                                           */
+/* ========================================================================= */
+#define ID_LOGIN_PASSWORD  2001
+#define ID_LOGIN_SUBMIT    2002
+
+static HWND g_hLoginEdit = NULL;
+static bool g_guiLoginGranted = false;
+static int g_guiLoginAttempts = 3;
+
+static LRESULT CALLBACK AdminLoginWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_CREATE:
+            CreateWindowEx(0, "STATIC", "Enter the administrator password:",
+                WS_CHILD | WS_VISIBLE, 20, 20, 300, 22,
+                hWnd, NULL, g_hInstance, NULL);
+            g_hLoginEdit = CreateWindowEx(WS_EX_CLIENTEDGE, "EDIT", "",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_AUTOHSCROLL,
+                20, 50, 300, 26, hWnd, (HMENU)(INT_PTR)ID_LOGIN_PASSWORD,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "BUTTON", "Login",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                20, 90, 140, 30, hWnd, (HMENU)(INT_PTR)ID_LOGIN_SUBMIT,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "BUTTON", "Cancel",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                180, 90, 140, 30, hWnd, (HMENU)(INT_PTR)IDCANCEL,
+                g_hInstance, NULL);
+            SetFocus(g_hLoginEdit);
+            return 0;
+
+        case WM_COMMAND:
+            if (LOWORD(wParam) == ID_LOGIN_SUBMIT &&
+                HIWORD(wParam) == BN_CLICKED) {
+                char password[64] = {0};
+                GetWindowText(g_hLoginEdit, password, sizeof(password));
+
+                if (verifyAdminPassword(password)) {
+                    g_guiLoginGranted = true;
+                    SecureZeroMemory(password, sizeof(password));
+                    DestroyWindow(hWnd);
+                    return 0;
+                }
+
+                SecureZeroMemory(password, sizeof(password));
+                g_guiLoginAttempts--;
+                if (g_guiLoginAttempts > 0) {
+                    char message[128];
+                    sprintf(message, "Incorrect password. %d attempt(s) remaining.",
+                            g_guiLoginAttempts);
+                    MessageBox(hWnd, message, "Login Failed",
+                               MB_OK | MB_ICONWARNING);
+                    SetWindowText(g_hLoginEdit, "");
+                    SetFocus(g_hLoginEdit);
+                } else {
+                    MessageBox(hWnd,
+                        "Maximum login attempts reached. The application will close.",
+                        "Access Denied", MB_OK | MB_ICONERROR);
+                    DestroyWindow(hWnd);
+                }
+                return 0;
+            }
+
+            if (LOWORD(wParam) == IDCANCEL) {
+                DestroyWindow(hWnd);
+                return 0;
+            }
+            break;
+
+        case WM_CLOSE:
+            DestroyWindow(hWnd);
+            return 0;
+    }
+
+    return DefWindowProc(hWnd, msg, wParam, lParam);
+}
+
+/* Returns true only after successful password verification. */
+static bool promptAdminLoginGUI(HINSTANCE hInstance) {
+    const char *className = "GymTrackerAdminLoginClass";
+    WNDCLASSEX wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = AdminLoginWndProc;
+    wc.hInstance = hInstance;
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = className;
+
+    if (!RegisterClassEx(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        MessageBox(NULL, "Could not register the login window.",
+                   "Login Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    g_guiLoginGranted = false;
+    g_guiLoginAttempts = 3;
+    g_hLoginEdit = NULL;
+
+    int width = 360;
+    int height = 175;
+    int x = (GetSystemMetrics(SM_CXSCREEN) - width) / 2;
+    int y = (GetSystemMetrics(SM_CYSCREEN) - height) / 2;
+
+    HWND hLogin = CreateWindowEx(
+        WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
+        className, "Gym Tracker - Admin Login",
+        WS_CAPTION | WS_SYSMENU,
+        x, y, width, height,
+        NULL, NULL, hInstance, NULL);
+
+    if (!hLogin) {
+        MessageBox(NULL, "Could not create the login window.",
+                   "Login Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    ShowWindow(hLogin, SW_SHOW);
+    UpdateWindow(hLogin);
+
+    MSG msg;
+    while (IsWindow(hLogin)) {
+        BOOL result = GetMessage(&msg, NULL, 0, 0);
+        if (result <= 0) {
+            if (result == 0) PostQuitMessage((int)msg.wParam);
+            if (IsWindow(hLogin)) DestroyWindow(hLogin);
+            break;
+        }
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
+
+    return g_guiLoginGranted;
+}
+
+/* ========================================================================= */
 /* WINMAIN ENTRY POINT                                                       */
 /* ========================================================================= */
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {
@@ -1049,7 +1184,16 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 
     initFileStorage();
     initAdminPassword();
-    loadAllData(&g_sys);
+
+    /* Do not initialize or expose the admin dashboard until login succeeds. */
+    if (!promptAdminLoginGUI(hInstance)) {
+        return 0;
+    }
+
+    if (!loadAllData(&g_sys)) {
+        MessageBox(NULL, "Some saved data could not be loaded. Please check the data files.",
+                   "Data Warning", MB_OK | MB_ICONWARNING);
+    }
 
     WNDCLASSEX wc;
     memset(&wc, 0, sizeof(WNDCLASSEX));
