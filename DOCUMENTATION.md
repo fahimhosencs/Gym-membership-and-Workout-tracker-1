@@ -245,3 +245,4 @@ The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 | TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | NOT RUN |
 | TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | NOT RUN |
 | TC-10 | Payment Ledger | Register a member, renew, and record a manual payment | Each transaction is retained and the report total equals their sum | NOT RUN |\n| TC-11 | Corrupt Database Guard | Truncate a data file | Startup stops without overwriting the existing files | NOT RUN |
+| TC-12 | Legacy Format Migration | Open a valid database using the previous header format, then save | Existing records load; next save writes the versioned header | NOT RUN |
