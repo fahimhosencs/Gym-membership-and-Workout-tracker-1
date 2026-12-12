@@ -66,7 +66,7 @@ bool loadMembers(GymSystem *sys) {
              == (size_t)count;
     }
 
-    if (ferror(fp)) {
+    if (ferror(fp) || fgetc(fp) != EOF) {
         ok = false;
     }
     if (fclose(fp) != 0) {
@@ -137,7 +137,7 @@ bool loadWorkouts(GymSystem *sys) {
              == (size_t)count;
     }
 
-    if (ferror(fp)) {
+    if (ferror(fp) || fgetc(fp) != EOF) {
         ok = false;
     }
     if (fclose(fp) != 0) {
@@ -164,9 +164,19 @@ bool saveAllData(const GymSystem *sys) {
 
 /* Load both members and workouts */
 bool loadAllData(GymSystem *sys) {
-    bool ok1 = loadMembers(sys);
-    bool ok2 = loadWorkouts(sys);
-    return ok1 && ok2;
+    if (!sys) return false;
+
+    bool okMembers = loadMembers(sys);
+    bool okWorkouts = loadWorkouts(sys);
+    if (!okMembers || !okWorkouts) {
+        /* Never continue with a partially loaded database. */
+        sys->memberCount = 0;
+        sys->workoutCount = 0;
+        sys->nextMemberId = 1001;
+        sys->nextWorkoutId = 5001;
+        return false;
+    }
+    return true;
 }
 
 /* File copy helper for backups */
