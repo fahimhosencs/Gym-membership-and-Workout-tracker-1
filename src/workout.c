@@ -77,7 +77,13 @@ void logWorkoutUI(GymSystem *sys, int memberId) {
     sys->workoutCount++;
     sys->nextWorkoutId++;
 
-    saveWorkouts(sys);
+    if (!saveWorkouts(sys)) {
+        sys->workoutCount--;
+        sys->nextWorkoutId--;
+        printf("\n[-] Could not save workout. No record was added. Check data storage.\n");
+        pauseScreen();
+        return;
+    }
 
     printf("\n[+] Workout recorded successfully! (Log ID: %d)\n", entry.workoutId);
     pauseScreen();
@@ -175,6 +181,17 @@ void viewWorkoutHistoryUI(const GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
+/* Portable case-insensitive equality check (avoids POSIX-only strcasecmp). */
+static bool exerciseNamesEqual(const char *a, const char *b) {
+    if (!a || !b) return false;
+    while (*a && *b) {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return false;
+        ++a;
+        ++b;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
 /* Track and display Personal Bests (PRs) */
 void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
     clearScreen();
@@ -194,10 +211,10 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
     }
 
     /* Collect unique exercises and find maximum weight lifted for each */
-    char uniqueExercises[100][MAX_EXERCISE_LEN];
-    double maxWeights[100];
-    int maxReps[100];
-    Date bestDates[100];
+    char uniqueExercises[MAX_WORKOUTS][MAX_EXERCISE_LEN];
+    double maxWeights[MAX_WORKOUTS];
+    int maxReps[MAX_WORKOUTS];
+    Date bestDates[MAX_WORKOUTS];
     int distinctCount = 0;
 
     for (int i = 0; i < sys->workoutCount; i++) {
@@ -206,15 +223,17 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
 
         int foundIdx = -1;
         for (int k = 0; k < distinctCount; k++) {
-            if (strcasecmp(uniqueExercises[k], w->exerciseName) == 0) {
+            if (exerciseNamesEqual(uniqueExercises[k], w->exerciseName)) {
                 foundIdx = k;
                 break;
             }
         }
 
         if (foundIdx == -1) {
-            if (distinctCount < 100) {
-                strcpy(uniqueExercises[distinctCount], w->exerciseName);
+            if (distinctCount < MAX_WORKOUTS) {
+                strncpy(uniqueExercises[distinctCount], w->exerciseName,
+                        sizeof(uniqueExercises[distinctCount]) - 1);
+                uniqueExercises[distinctCount][sizeof(uniqueExercises[distinctCount]) - 1] = '\0';
                 maxWeights[distinctCount] = w->weight;
                 maxReps[distinctCount] = w->reps;
                 bestDates[distinctCount] = w->date;
@@ -285,8 +304,17 @@ void deleteWorkoutLogUI(GymSystem *sys) {
             sys->workouts[i] = sys->workouts[i + 1];
         }
         sys->workoutCount--;
-        saveWorkouts(sys);
-        printf("\n[+] Workout record #%d deleted successfully.\n", logId);
+        if (!saveWorkouts(sys)) {
+            /* Restore the in-memory record if persistence failed. */
+            for (int i = sys->workoutCount; i > foundIdx; i--) {
+                sys->workouts[i] = sys->workouts[i - 1];
+            }
+            sys->workouts[foundIdx].workoutId = logId;
+            sys->workoutCount++;
+            printf("\n[-] Could not save deletion. The workout record was restored.\n");
+        } else {
+            printf("\n[+] Workout record #%d deleted successfully.\n", logId);
+        }
     } else {
         printf("\n[*] Operation cancelled.\n");
     }
