@@ -156,10 +156,12 @@ void viewMembershipsByStatusUI(const GymSystem *sys) {
     printf(" 2. View Memberships Expiring Soon (Within 7 Days)\n");
     printf(" 3. View Expired Memberships\n");
     printf(" 4. Back to Menu\n");
+    printNavigationOptions();
     printf("--------------------------------------------------\n");
 
-    int choice = getMenuChoice("Select Filter (1-4) — B to go back: ", 1, 4);
+    int choice = getMenuChoice("Select Filter (1-4, 0 or 9): ", 1, 4);
     if (choice == -1) return;
+    if (choice == -2) { navigationRequest = 2; return; }
     if (choice == 4) return;
 
     MembershipStatus targetStatus;
