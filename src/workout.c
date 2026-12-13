@@ -4,7 +4,7 @@
 #include "fileio.h"
 #include <ctype.h>
 
-/* Print a single workout table row */
+
 void printWorkoutRow(const WorkoutLog *w) {
     if (!w) return;
     char dStr[16];
@@ -13,7 +13,7 @@ void printWorkoutRow(const WorkoutLog *w) {
            w->workoutId, dStr, w->exerciseName, w->sets, w->reps, w->weight, w->duration);
 }
 
-/* Count total workouts for member */
+
 int getMemberWorkoutCount(const GymSystem *sys, int memberId) {
     int count = 0;
     for (int i = 0; i < sys->workoutCount; i++) {
@@ -24,7 +24,7 @@ int getMemberWorkoutCount(const GymSystem *sys, int memberId) {
     return count;
 }
 
-/* Calculate total workout duration in minutes */
+
 double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
     double total = 0;
     for (int i = 0; i < sys->workoutCount; i++) {
@@ -35,7 +35,7 @@ double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
     return total;
 }
 
-/* Log a daily workout session */
+
 void logWorkoutUI(GymSystem *sys, int memberId) {
     if (sys->workoutCount >= MAX_WORKOUTS) {
         printf("\n[-] Error: Workout log storage full (%d max).\n", MAX_WORKOUTS);
@@ -83,7 +83,7 @@ void logWorkoutUI(GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
-/* Case-insensitive string search helper */
+
 static bool stringMatchCaseInsensitive(const char *s1, const char *s2) {
     if (!s1 || !s2) return false;
     char b1[128], b2[128];
@@ -98,7 +98,7 @@ static bool stringMatchCaseInsensitive(const char *s1, const char *s2) {
     return (strstr(b1, b2) != NULL);
 }
 
-/* View workout logs with optional filters */
+
 void viewWorkoutHistoryUI(const GymSystem *sys, int memberId) {
     clearScreen();
     printf("==================================================\n");
@@ -175,7 +175,7 @@ void viewWorkoutHistoryUI(const GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
-/* Track and display Personal Bests (PRs) */
+
 void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
     clearScreen();
     printf("==================================================\n");
@@ -193,7 +193,7 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
         return;
     }
 
-    /* Collect unique exercises and find maximum weight lifted for each */
+
     char uniqueExercises[100][MAX_EXERCISE_LEN];
     double maxWeights[100];
     int maxReps[100];
@@ -221,7 +221,7 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
                 distinctCount++;
             }
         } else {
-            if (w->weight > maxWeights[foundIdx] || 
+            if (w->weight > maxWeights[foundIdx] ||
                (w->weight == maxWeights[foundIdx] && w->reps > maxReps[foundIdx])) {
                 maxWeights[foundIdx] = w->weight;
                 maxReps[foundIdx] = w->reps;
@@ -253,7 +253,7 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
-/* Delete an erroneous workout entry */
+
 void deleteWorkoutLogUI(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
