@@ -257,3 +257,12 @@ The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 The regression test in `tests/test_persistence.c` exercises the persistence layer used by the workout and reporting modules. It verifies member/workout/payment save-load round trips, creation of a complete backup, restoration of a known snapshot, and rejection of a corrupted workout database. The test runs in an isolated temporary directory and does not touch a developer's real gym data.
 
 GitHub Actions builds the CLI on Linux, builds both CLI and Win32 GUI with MinGW on Windows, and runs the persistence regression test. A passing CI run is required before treating the changes as verified. Manual Windows GUI interaction remains a separate check.
+
+
+## 9. Date-Range Training Volume Analytics
+
+The workout module exposes `calculateMemberWorkoutAnalytics`, a reusable calculation function that validates the system pointer, member ID, date values, date ordering, and workout-count bounds before reading records. The selected date interval is inclusive. Records for other members or outside the requested dates are excluded.
+
+For each valid matching workout, the calculation accumulates sessions, sets, repetitions (`sets × reps`), minutes, and external-load volume (`sets × reps × weight in kg`). Invalid workout metrics are skipped. The console UI is available from **Admin Dashboard → Workout Tracker → Training Volume & Workload Report**. Bodyweight-only resistance is not counted because it is not represented in the current data model.
+
+`tests/test_workout_analytics.c` covers inclusive date boundaries, member isolation, empty date ranges, volume arithmetic, invalid dates, reversed ranges, invalid IDs, null pointers, and corrupt workout counts. Run it using `make test-workout`; the Linux CI workflow runs this target automatically.
