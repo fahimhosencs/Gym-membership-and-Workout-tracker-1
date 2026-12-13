@@ -84,6 +84,19 @@ void logWorkoutUI(GymSystem *sys, int memberId) {
 }
 
 
+static bool stringsEqualCaseInsensitive(const char *s1, const char *s2) {
+    if (!s1 || !s2) return false;
+    while (*s1 && *s2) {
+        if (tolower((unsigned char)*s1) != tolower((unsigned char)*s2)) {
+            return false;
+        }
+        s1++;
+        s2++;
+    }
+    return *s1 == '\0' && *s2 == '\0';
+}
+
+
 static bool stringMatchCaseInsensitive(const char *s1, const char *s2) {
     if (!s1 || !s2) return false;
     char b1[128], b2[128];
@@ -206,7 +219,7 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
 
         int foundIdx = -1;
         for (int k = 0; k < distinctCount; k++) {
-            if (strcasecmp(uniqueExercises[k], w->exerciseName) == 0) {
+            if (stringsEqualCaseInsensitive(uniqueExercises[k], w->exerciseName)) {
                 foundIdx = k;
                 break;
             }
