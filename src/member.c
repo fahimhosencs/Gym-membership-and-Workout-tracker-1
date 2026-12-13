@@ -5,7 +5,7 @@
 #include <ctype.h>
 #include <limits.h>
 
-/* Lookup member index by ID */
+ 
 int findMemberIndexById(const GymSystem *sys, int id) {
     if (!sys || sys->memberCount < 0 || sys->memberCount > MAX_MEMBERS) return -1;
     for (int i = 0; i < sys->memberCount; i++) {
@@ -16,7 +16,7 @@ int findMemberIndexById(const GymSystem *sys, int id) {
     return -1;
 }
 
-/* Get pointer to Member by ID */
+ 
 Member* getMemberById(GymSystem *sys, int id) {
     int idx = findMemberIndexById(sys, id);
     if (idx != -1) {
@@ -25,7 +25,7 @@ Member* getMemberById(GymSystem *sys, int id) {
     return NULL;
 }
 
-/* Const pointer lookup */
+ 
 const Member* getMemberByIdConst(const GymSystem *sys, int id) {
     int idx = findMemberIndexById(sys, id);
     if (idx != -1) {
@@ -34,7 +34,7 @@ const Member* getMemberByIdConst(const GymSystem *sys, int id) {
     return NULL;
 }
 
-/* Display formatted member summary card */
+ 
 void displayMemberCard(const Member *m) {
     if (!m) return;
     char joinStr[16], expiryStr[16];
@@ -56,7 +56,7 @@ void displayMemberCard(const Member *m) {
     printf("--------------------------------------------------\n");
 }
 
-/* Display single row for table view */
+ 
 void displayMemberRow(const Member *m) {
     if (!m) return;
     char joinStr[12], expStr[12];
@@ -68,7 +68,7 @@ void displayMemberRow(const Member *m) {
            m->id, m->name, m->phone, getPlanName(m->plan), joinStr, expStr, getStatusString(status));
 }
 
-/* Add a new member */
+ 
 void addMemberUI(GymSystem *sys) {
     if (!sys) {
         printf("[-] Error: Invalid system data.\n");
@@ -135,7 +135,7 @@ void addMemberUI(GymSystem *sys) {
     pauseScreen();
 }
 
-/* View all registered members */
+ 
 void viewAllMembersUI(const GymSystem *sys) {
     if (!sys || sys->memberCount < 0 || sys->memberCount > MAX_MEMBERS) {
         printf("[-] Invalid member data.\n");
@@ -174,7 +174,7 @@ void viewAllMembersUI(const GymSystem *sys) {
     pauseScreen();
 }
 
-/* Case-insensitive string search helper */
+ 
 static bool stringContainsCaseInsensitive(const char *haystack, const char *needle) {
     if (!haystack || !needle) return false;
     char h[128], n[128];
@@ -189,7 +189,7 @@ static bool stringContainsCaseInsensitive(const char *haystack, const char *need
     return (strstr(h, n) != NULL);
 }
 
-/* Search member by ID or by Name */
+ 
 void searchMemberUI(const GymSystem *sys) {
     if (!sys || sys->memberCount < 0 || sys->memberCount > MAX_MEMBERS) {
         printf("[-] Invalid member data.\n");
@@ -260,7 +260,7 @@ void searchMemberUI(const GymSystem *sys) {
     pauseScreen();
 }
 
-/* Update member information */
+ 
 void updateMemberUI(GymSystem *sys) {
     if (!sys || sys->memberCount < 0 || sys->memberCount > MAX_MEMBERS) {
         printf("[-] Invalid member data.\n");
@@ -319,7 +319,7 @@ void updateMemberUI(GymSystem *sys) {
     pauseScreen();
 }
 
-/* Delete member (soft-delete) */
+ 
 void deleteMemberUI(GymSystem *sys) {
     if (!sys || sys->memberCount < 0 || sys->memberCount > MAX_MEMBERS) {
         printf("[-] Invalid member data.\n");
