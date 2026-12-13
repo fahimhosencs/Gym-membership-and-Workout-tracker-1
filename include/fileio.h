@@ -3,7 +3,7 @@
 
 #include "common.h"
 
-/* File management functions */
+
 void initFileStorage(void);
 bool loadAllData(GymSystem *sys);
 bool saveAllData(const GymSystem *sys);
@@ -13,4 +13,4 @@ bool saveWorkouts(const GymSystem *sys);
 bool loadWorkouts(GymSystem *sys);
 bool createDataBackup(void);
 
-#endif /* FILEIO_H */
+#endif
