@@ -12,11 +12,12 @@
 Date getCurrentDate(void) {
     time_t t = time(NULL);
     struct tm tm_info;
-#if defined(_WIN32)
-    localtime_s(&tm_info, &t);
-#else
-    localtime_r(&t, &tm_info);
-#endif
+    struct tm *localInfo = localtime(&t);
+    if (localInfo) {
+        tm_info = *localInfo;
+    } else {
+        memset(&tm_info, 0, sizeof(tm_info));
+    }
 
     Date d;
     d.day = tm_info.tm_mday;
