@@ -4,6 +4,7 @@
 #include "fileio.h"
 #include <ctype.h>
 #include <limits.h>
+#include <math.h>
 
 /* Print a single workout table row */
 void printWorkoutRow(const WorkoutLog *w) {
@@ -51,6 +52,12 @@ bool calculateMemberWorkoutAnalytics(const GymSystem *sys, int memberId,
     }
 
     memset(analytics, 0, sizeof(*analytics));
+
+    /* One session means one unique workout date. The data model does not
+       store a visit/session ID or time of day. */
+    Date countedDates[MAX_WORKOUTS];
+    int countedDateCount = 0;
+
     for (int i = 0; i < sys->workoutCount; ++i) {
         const WorkoutLog *workout = &sys->workouts[i];
         if (workout->memberId != memberId) continue;
@@ -59,12 +66,28 @@ bool calculateMemberWorkoutAnalytics(const GymSystem *sys, int memberId,
             compareDates(workout->date, endDate) > 0) {
             continue;
         }
-        if (workout->sets <= 0 || workout->reps <= 0 ||
-            workout->weight < 0.0 || workout->duration < 0) {
+
+        /* Match the workout logger's accepted ranges and reject NaN/Inf. */
+        if (workout->sets < 1 || workout->sets > 50 ||
+            workout->reps < 1 || workout->reps > 500 ||
+            !isfinite(workout->weight) || workout->weight < 0.0 ||
+            workout->weight > 1000.0 ||
+            workout->duration < 1 || workout->duration > 600) {
             continue;
         }
 
-        analytics->sessions++;
+        bool dateAlreadyCounted = false;
+        for (int j = 0; j < countedDateCount; ++j) {
+            if (compareDates(countedDates[j], workout->date) == 0) {
+                dateAlreadyCounted = true;
+                break;
+            }
+        }
+        if (!dateAlreadyCounted) {
+            countedDates[countedDateCount++] = workout->date;
+            analytics->sessions++;
+        }
+
         analytics->totalSets += workout->sets;
         analytics->totalReps += (long long)workout->sets * workout->reps;
         analytics->totalMinutes += workout->duration;
@@ -123,19 +146,20 @@ void viewTrainingVolumeReportUI(const GymSystem *sys, int memberId) {
     printf("\nMember: %s (ID: %d)\n", member->name, member->id);
     printf("Period: %s to %s (inclusive)\n", startText, endText);
     printf("--------------------------------------------------\n");
-    printf(" Workout Sessions       : %d\n", analytics.sessions);
+    printf(" Workout Days/Sessions  : %d\n", analytics.sessions);
     printf(" Total Sets              : %lld\n", analytics.totalSets);
     printf(" Total Repetitions       : %lld\n", analytics.totalReps);
     printf(" Total Training Time     : %lld minutes\n", analytics.totalMinutes);
     printf(" Weighted Training Volume: %.2f kg-reps\n", analytics.totalVolumeKg);
     if (analytics.sessions > 0) {
-        printf(" Average Volume/Session : %.2f kg-reps\n",
+        printf(" Average Volume/Day     : %.2f kg-reps\n",
                analytics.totalVolumeKg / analytics.sessions);
     } else {
         printf(" No workout sessions found in this period.\n");
     }
     printf("--------------------------------------------------\n");
-    printf("Note: Volume = sets x reps x external weight (kg).\n");
+    printf("Note: A session is one unique workout date.\n");
+    printf("Volume = sets x reps x external weight (kg).\n");
     printf("Bodyweight-only exercise load is not included.\n");
     pauseScreen();
 }
