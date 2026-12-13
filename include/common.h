@@ -9,7 +9,7 @@
 
 #define MAX_MEMBERS 500
 #define MAX_WORKOUTS 2000
-#define MAX_PAYMENTS 5000 /* In-memory ledger capacity; see payment history documentation. */
+#define MAX_PAYMENTS 5000  
 #define MAX_NAME_LEN 64
 #define MAX_PHONE_LEN 20
 #define MAX_ADDR_LEN 100
@@ -19,14 +19,14 @@
 #define WORKOUTS_FILE "data/workouts.dat"
 #define PAYMENTS_FILE "data/payments.dat"
 
-/* Date Structure */
+ 
 typedef struct {
     int day;
     int month;
     int year;
 } Date;
 
-/* Membership Plan Types */
+ 
 typedef enum {
     PLAN_MONTHLY = 1,
     PLAN_QUARTERLY = 2,
@@ -34,7 +34,7 @@ typedef enum {
     PLAN_YEARLY = 4
 } PlanType;
 
-/* Member Structure */
+ 
 typedef struct {
     int id;
     char name[MAX_NAME_LEN];
@@ -47,22 +47,22 @@ typedef struct {
     Date expiryDate;
     double lastPaymentAmount;
     Date lastPaymentDate;
-    int isActive; /* 1 = active, 0 = deleted */
+    int isActive;  
 } Member;
 
-/* Workout Record Structure */
+ 
 typedef struct {
     int workoutId;
     int memberId;
     char exerciseName[MAX_EXERCISE_LEN];
     int sets;
     int reps;
-    double weight;    /* weight in kg */
-    int duration;     /* duration in minutes */
+    double weight;     
+    int duration;      
     Date date;
 } WorkoutLog;
 
-/* Payment transaction record; separate file keeps legacy Member layout compatible. */
+ 
 typedef struct {
     int paymentId;
     int memberId;
@@ -72,7 +72,7 @@ typedef struct {
     char note[48];
 } PaymentRecord;
 
-/* System Context Structure */
+ 
 typedef struct {
     Member members[MAX_MEMBERS];
     int memberCount;
@@ -85,4 +85,4 @@ typedef struct {
     int nextPaymentId;
 } GymSystem;
 
-#endif /* COMMON_H */
+#endif  
