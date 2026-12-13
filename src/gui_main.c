@@ -228,7 +228,8 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
                 }
 
                 char successMsg[128];
-                sprintf(successMsg, "Member registered successfully!\nGenerated Member ID: %d", m.id);
+                snprintf(successMsg, sizeof(successMsg),
+                         "Member registered successfully!\nGenerated Member ID: %d", m.id);
                 MessageBox(hDlg, successMsg, "Registration Complete", MB_OK | MB_ICONINFORMATION);
 
                 EndDialog(hDlg, IDOK);
@@ -323,7 +324,7 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
     if (!m) return;
 
     char title[128];
-    sprintf(title, "Personal Bests (PRs) - %s (ID %d)", m->name, m->id);
+    snprintf(title, sizeof(title), "Personal Bests (PRs) - %.70s (ID %d)", m->name, m->id);
 
     HWND hDlg = CreateWindowEx(
         WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
@@ -383,7 +384,9 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
 
         if (foundIdx == -1) {
             if (distinctCount < MAX_WORKOUTS) {
-                strcpy(uniqueExercises[distinctCount], w->exerciseName);
+                strncpy(uniqueExercises[distinctCount], w->exerciseName,
+                        sizeof(uniqueExercises[distinctCount]) - 1);
+                uniqueExercises[distinctCount][sizeof(uniqueExercises[distinctCount]) - 1] = '\0';
                 maxWeights[distinctCount] = w->weight;
                 maxReps[distinctCount] = w->reps;
                 bestDates[distinctCount] = w->date;
@@ -513,7 +516,7 @@ static void populateWorkoutsList(int filterMemberId) {
 
         char idStr[16], memStr[64], dateStr[16], setsStr[16], repsStr[16], wtStr[32], durStr[32];
         sprintf(idStr, "%d", w->workoutId);
-        sprintf(memStr, "%s (#%d)", mName, w->memberId);
+        snprintf(memStr, sizeof(memStr), "%.45s (#%d)", mName, w->memberId);
         formatDate(w->date, dateStr);
         sprintf(setsStr, "%d", w->sets);
         sprintf(repsStr, "%d", w->reps);
@@ -546,7 +549,8 @@ static void refreshMemberCombos(void) {
         for (int i = 0; i < g_sys.memberCount; i++) {
             if (g_sys.members[i].isActive) {
                 char buf[128];
-                sprintf(buf, "%s (ID: %d)", g_sys.members[i].name, g_sys.members[i].id);
+                snprintf(buf, sizeof(buf), "%.100s (ID: %d)",
+                         g_sys.members[i].name, g_sys.members[i].id);
                 int idx = (int)SendMessage(g_hComboRenewMember, CB_ADDSTRING, 0, (LPARAM)buf);
                 SendMessage(g_hComboRenewMember, CB_SETITEMDATA, idx, (LPARAM)g_sys.members[i].id);
             }
@@ -559,7 +563,8 @@ static void refreshMemberCombos(void) {
         for (int i = 0; i < g_sys.memberCount; i++) {
             if (g_sys.members[i].isActive) {
                 char buf[128];
-                sprintf(buf, "%s (ID: %d)", g_sys.members[i].name, g_sys.members[i].id);
+                snprintf(buf, sizeof(buf), "%.100s (ID: %d)",
+                         g_sys.members[i].name, g_sys.members[i].id);
                 int idx = (int)SendMessage(g_hComboWoMember, CB_ADDSTRING, 0, (LPARAM)buf);
                 SendMessage(g_hComboWoMember, CB_SETITEMDATA, idx, (LPARAM)g_sys.members[i].id);
             }
@@ -594,7 +599,7 @@ static void updateReportsText(void) {
     }
 
     char buffer[2048];
-    sprintf(buffer,
+    snprintf(buffer, sizeof(buffer),
         "======================================================================\r\n"
         "             COUNCIL OF KANGS - GYM MANAGEMENT ANALYTICS              \r\n"
         "======================================================================\r\n\r\n"

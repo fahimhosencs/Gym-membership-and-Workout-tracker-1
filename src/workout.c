@@ -16,6 +16,7 @@ void printWorkoutRow(const WorkoutLog *w) {
 
 /* Count total workouts for member */
 int getMemberWorkoutCount(const GymSystem *sys, int memberId) {
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) return 0;
     int count = 0;
     for (int i = 0; i < sys->workoutCount; i++) {
         if (sys->workouts[i].memberId == memberId) {
@@ -27,7 +28,8 @@ int getMemberWorkoutCount(const GymSystem *sys, int memberId) {
 
 /* Calculate total workout duration in minutes */
 double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
-    double total = 0;
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) return 0.0;
+    double total = 0.0;
     for (int i = 0; i < sys->workoutCount; i++) {
         if (sys->workouts[i].memberId == memberId) {
             total += sys->workouts[i].duration;
@@ -38,7 +40,7 @@ double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
 
 /* Log a daily workout session */
 void logWorkoutUI(GymSystem *sys, int memberId) {
-    if (sys->workoutCount >= MAX_WORKOUTS || sys->nextWorkoutId <= 0 ||
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount >= MAX_WORKOUTS || sys->nextWorkoutId <= 0 ||
         sys->nextWorkoutId == INT_MAX) {
         printf("\n[-] Error: Workout log storage full (%d max).\n", MAX_WORKOUTS);
         pauseScreen();
@@ -108,6 +110,11 @@ static bool stringMatchCaseInsensitive(const char *s1, const char *s2) {
 
 /* View workout logs with optional filters */
 void viewWorkoutHistoryUI(const GymSystem *sys, int memberId) {
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) {
+        printf("[-] Workout data is unavailable or invalid.\n");
+        pauseScreen();
+        return;
+    }
     clearScreen();
     printf("==================================================\n");
     printf("               VIEW WORKOUT HISTORY               \n");
@@ -196,6 +203,11 @@ static bool exerciseNamesEqual(const char *a, const char *b) {
 
 /* Track and display Personal Bests (PRs) */
 void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) {
+        printf("[-] Workout data is unavailable or invalid.\n");
+        pauseScreen();
+        return;
+    }
     clearScreen();
     printf("==================================================\n");
     printf("             PERSONAL BESTS (PR TRACKER)          \n");
@@ -276,6 +288,11 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
 
 /* Delete an erroneous workout entry */
 void deleteWorkoutLogUI(GymSystem *sys) {
+    if (!sys || sys->workoutCount <= 0 || sys->workoutCount > MAX_WORKOUTS) {
+        printf("[-] No valid workout records are available.\n");
+        pauseScreen();
+        return;
+    }
     clearScreen();
     printf("==================================================\n");
     printf("               DELETE WORKOUT RECORD              \n");

@@ -203,7 +203,12 @@ void exportMemberReportToFile(const GymSystem *sys, int memberId) {
     }
 
     char filename[64];
-    sprintf(filename, "member_report_%d.txt", m->id);
+    int filenameLength = snprintf(filename, sizeof(filename), "member_report_%d.txt", m->id);
+    if (filenameLength < 0 || (size_t)filenameLength >= sizeof(filename)) {
+        printf("[-] Could not create a safe member report filename.\n");
+        pauseScreen();
+        return;
+    }
 
     FILE *fp = fopen(filename, "w");
     if (!fp) {
