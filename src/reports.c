@@ -4,7 +4,7 @@
 #include "workout.h"
 #include "utils.h"
 
-/* Display gym-wide financial & operational statistics */
+
 void viewOverallStatisticsUI(const GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -53,7 +53,7 @@ void viewOverallStatisticsUI(const GymSystem *sys) {
     pauseScreen();
 }
 
-/* Individual member progress summary */
+
 void viewMemberProgressReportUI(const GymSystem *sys, int memberId) {
     clearScreen();
     printf("==================================================\n");
@@ -86,7 +86,7 @@ void viewMemberProgressReportUI(const GymSystem *sys, int memberId) {
     viewPersonalBestsUI(sys, memberId);
 }
 
-/* Export overall system statistics to text file */
+
 void exportGymSummaryReportToFile(const GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -174,7 +174,7 @@ void exportGymSummaryReportToFile(const GymSystem *sys) {
     pauseScreen();
 }
 
-/* Export individual member report to text file */
+
 void exportMemberReportToFile(const GymSystem *sys, int memberId) {
     clearScreen();
     printf("==================================================\n");
@@ -250,7 +250,7 @@ void exportMemberReportToFile(const GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
-/* Reports Menu UI */
+
 void reportsMenuUI(const GymSystem *sys) {
     while (1) {
         clearScreen();
