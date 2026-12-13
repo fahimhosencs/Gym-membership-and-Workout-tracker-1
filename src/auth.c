@@ -1,7 +1,7 @@
 #include "auth.h"
 #include "utils.h"
 
-/* Ensure admin password file exists, default to 'admin123' if not */
+
 void initAdminPassword(void) {
     FILE *fp = fopen(ADMIN_PASS_FILE, "rb");
     if (!fp) {
@@ -16,12 +16,12 @@ void initAdminPassword(void) {
     }
 }
 
-/* Verify entered password against saved password */
+
 bool verifyAdminPassword(const char *inputPassword) {
     FILE *fp = fopen(ADMIN_PASS_FILE, "rb");
     char storedPass[64] = {0};
     if (!fp) {
-        /* Fall back to default password if file read fails */
+
         return (strcmp(inputPassword, DEFAULT_ADMIN_PASSWORD) == 0);
     }
     fread(storedPass, sizeof(char), sizeof(storedPass) - 1, fp);
@@ -30,7 +30,7 @@ bool verifyAdminPassword(const char *inputPassword) {
     return (strcmp(inputPassword, storedPass) == 0);
 }
 
-/* Change password */
+
 bool changeAdminPassword(void) {
     char currentPass[64];
     getPasswordInput("Enter current admin password: ", currentPass, sizeof(currentPass));
@@ -65,7 +65,7 @@ bool changeAdminPassword(void) {
     return true;
 }
 
-/* Prompt login dialog with up to 3 attempts */
+
 bool promptAdminLogin(void) {
     initAdminPassword();
     char password[64];
