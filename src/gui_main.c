@@ -563,7 +563,8 @@ static void refreshMemberCombos(void) {
         for (int i = 0; i < g_sys.memberCount; i++) {
             if (g_sys.members[i].isActive) {
                 char buf[128];
-                sprintf(buf, "%s (ID: %d)", g_sys.members[i].name, g_sys.members[i].id);
+                snprintf(buf, sizeof(buf), "%.100s (ID: %d)",
+                         g_sys.members[i].name, g_sys.members[i].id);
                 int idx = (int)SendMessage(g_hComboWoMember, CB_ADDSTRING, 0, (LPARAM)buf);
                 SendMessage(g_hComboWoMember, CB_SETITEMDATA, idx, (LPARAM)g_sys.members[i].id);
             }
