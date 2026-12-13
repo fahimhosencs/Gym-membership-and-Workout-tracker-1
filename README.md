@@ -220,3 +220,20 @@ Run the automated analytics test with:
 ```bash
 make test-workout
 ```
+
+## Automated Verification
+
+GitHub Actions checks the Linux CLI build, persistence and backup regression tests, workout analytics unit tests, and Windows CLI/GUI builds on pull requests.
+
+To run the workout analytics tests locally:
+
+```bash
+make test-workout
+```
+
+To run the persistence regression test on Linux (with the OpenSSL development package installed):
+
+```bash
+gcc -Wall -Wextra -std=c99 -Iinclude tests/test_persistence.c src/fileio.c src/utils.c -lm -o persistence_test
+./persistence_test
+```
