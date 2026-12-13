@@ -4,11 +4,11 @@ Team: **Council of Kangs**
 
 This file records the team's agreed module ownership and the implementation areas maintained for the course project.
 
-| Team member | Student ID | Primary implementation area |
-|---|---|---|
-| Fahim Hossen | 41250202903 | Member management and shared file handling |
-| Abdur Rahman Sakib | 41250202862 | Membership plans, payments, and expiry calculations |
-| Mustakim Billah Mezba | 41250202824 | Workout tracking, workout analytics, reports, GUI workout presentation, and regression verification |
+| Team member | Primary implementation area |
+|---|---|
+| Fahim Hossen | Member management and shared file handling |
+| Abdur Rahman Sakib | Membership plans, payments, and expiry calculations |
+| Mustakim Billah Mezba | Workout tracking, workout analytics, reports, GUI workout presentation, and regression verification |
 
 ## Mustakim Billah Mezba — Workout Tracking, Reports, and Testing
 
