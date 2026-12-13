@@ -18,14 +18,14 @@ int main(void) {
 
     system.workouts[1] = (WorkoutLog){
         .workoutId = 2, .memberId = 42, .sets = 4, .reps = 8,
-        .weight = 60.0, .duration = 30, .date = {30, 6, 2026}
+        .weight = 60.0, .duration = 30, .date = {1, 6, 2026}
     };
     strcpy(system.workouts[1].exerciseName, "Squat");
 
-    /* Outside the selected date range: must not affect the result. */
+    /* Another exercise on a different date contributes another session. */
     system.workouts[2] = (WorkoutLog){
         .workoutId = 3, .memberId = 42, .sets = 5, .reps = 5,
-        .weight = 100.0, .duration = 60, .date = {1, 7, 2026}
+        .weight = 100.0, .duration = 60, .date = {30, 6, 2026}
     };
 
     /* Another member's workout must not affect this member's report. */
@@ -36,17 +36,26 @@ int main(void) {
 
     assert(calculateMemberWorkoutAnalytics(
         &system, 42, (Date){1, 6, 2026}, (Date){30, 6, 2026}, &result));
-    assert(result.sessions == 2);
+    assert(result.sessions == 2); /* June 1 and June 30 */
+    assert(result.totalSets == 12);
+    assert(result.totalReps == 87);
+    assert(result.totalMinutes == 135);
+    assert(fabs(result.totalVolumeKg - 5920.0) < 0.001);
+
+    /* Two exercise logs on the same day count as one session. */
+    assert(calculateMemberWorkoutAnalytics(
+        &system, 42, (Date){1, 6, 2026}, (Date){1, 6, 2026}, &result));
+    assert(result.sessions == 1);
     assert(result.totalSets == 7);
     assert(result.totalReps == 62);
     assert(result.totalMinutes == 75);
     assert(fabs(result.totalVolumeKg - 3420.0) < 0.001);
 
-    /* Date bounds are inclusive and an empty range produces zero metrics. */
+    /* The end date is inclusive too. */
     assert(calculateMemberWorkoutAnalytics(
-        &system, 42, (Date){1, 6, 2026}, (Date){1, 6, 2026}, &result));
+        &system, 42, (Date){30, 6, 2026}, (Date){30, 6, 2026}, &result));
     assert(result.sessions == 1);
-    assert(fabs(result.totalVolumeKg - 1500.0) < 0.001);
+    assert(fabs(result.totalVolumeKg - 2500.0) < 0.001);
 
     assert(calculateMemberWorkoutAnalytics(
         &system, 42, (Date){1, 8, 2026}, (Date){31, 8, 2026}, &result));
@@ -62,10 +71,21 @@ int main(void) {
         &system, 42, (Date){31, 2, 2026}, (Date){30, 6, 2026}, &result));
     assert(!calculateMemberWorkoutAnalytics(
         &system, 42, (Date){30, 6, 2026}, (Date){1, 6, 2026}, &result));
+    /* NaN and infinite weights must not enter the report. */
+    system.workoutCount = 1;
+    system.workouts[0].weight = NAN;
+    assert(calculateMemberWorkoutAnalytics(
+        &system, 42, (Date){1, 6, 2026}, (Date){30, 6, 2026}, &result));
+    assert(result.sessions == 0);
+    system.workouts[0].weight = INFINITY;
+    assert(calculateMemberWorkoutAnalytics(
+        &system, 42, (Date){1, 6, 2026}, (Date){30, 6, 2026}, &result));
+    assert(result.sessions == 0);
+
     system.workoutCount = MAX_WORKOUTS + 1;
     assert(!calculateMemberWorkoutAnalytics(
         &system, 42, (Date){1, 6, 2026}, (Date){30, 6, 2026}, &result));
 
-    puts("PASS: date-range workout analytics, volume totals, member filtering, and invalid input guards");
+    puts("PASS: date-range analytics, unique workout days, volume totals, member filtering, and finite numeric validation");
     return 0;
 }
