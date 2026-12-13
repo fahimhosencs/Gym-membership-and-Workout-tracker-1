@@ -7,7 +7,7 @@
 #include "workout.h"
 #include "reports.h"
 
-/* Submenu: Member Management */
+
 static void memberManagementMenu(GymSystem *sys) {
     while (1) {
         clearScreen();
@@ -39,7 +39,7 @@ static void memberManagementMenu(GymSystem *sys) {
     }
 }
 
-/* Submenu: Memberships & Payments */
+
 static void membershipPlansMenu(GymSystem *sys) {
     while (1) {
         clearScreen();
@@ -73,7 +73,7 @@ static void membershipPlansMenu(GymSystem *sys) {
     }
 }
 
-/* Submenu: Workout Tracker (Admin access) */
+
 static void workoutTrackerMenu(GymSystem *sys) {
     while (1) {
         clearScreen();
@@ -103,7 +103,7 @@ static void workoutTrackerMenu(GymSystem *sys) {
     }
 }
 
-/* Submenu: Member Self-Service Portal */
+
 static void memberPortalMenu(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -118,7 +118,7 @@ static void memberPortalMenu(GymSystem *sys) {
         return;
     }
 
-    /* Verify phone for privacy */
+
     char phoneConfirm[32];
     getStringInput("Confirm registered phone number: ", phoneConfirm, sizeof(phoneConfirm), false);
     if (strcmp(phoneConfirm, m->phone) != 0) {
@@ -170,7 +170,7 @@ static void memberPortalMenu(GymSystem *sys) {
     }
 }
 
-/* Admin Dashboard Menu */
+
 static void adminDashboard(GymSystem *sys) {
     while (1) {
         clearScreen();
@@ -212,7 +212,7 @@ static void adminDashboard(GymSystem *sys) {
     }
 }
 
-/* Main Application Entry */
+
 int main(void) {
     GymSystem systemState;
     memset(&systemState, 0, sizeof(GymSystem));
@@ -220,7 +220,7 @@ int main(void) {
     initFileStorage();
     initAdminPassword();
 
-    /* Load persistent binary data */
+
     if (!loadAllData(&systemState)) {
         printf("[!] Warning: Fresh database initialized.\n");
     }
