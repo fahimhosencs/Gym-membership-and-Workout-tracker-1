@@ -1,0 +1,43 @@
+name: C Build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+concurrency:
+  group: c-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenSSL development files
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev
+      - name: Build CLI
+        run: make clean all
+      - name: Compile persistence regression test
+        run: gcc -Wall -Wextra -std=c99 -Iinclude tests/test_persistence.c src/fileio.c src/utils.c -lm -o persistence_test
+      - name: Run persistence regression test
+        run: ./persistence_test
+      - name: Run workout analytics unit tests
+        run: make test-workout
+
+  windows-mingw:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc
+      - name: Build CLI and GUI
+        shell: cmd
+        run: |
+          gcc -Wall -Wextra -std=c99 -Iinclude src\main.c src\member.c src\membership.c src\workout.c src\reports.c src\fileio.c src\auth.c src\utils.c -lbcrypt -o gym_tracker.exe
+          if errorlevel 1 exit /b 1
+          gcc -Wall -Wextra -std=c99 -Iinclude src\gui_main.c src\member.c src\membership.c src\workout.c src\reports.c src\fileio.c src\auth.c src\utils.c -mwindows -lcomctl32 -lgdi32 -lbcrypt -o gym_tracker_gui.exe
