@@ -4,6 +4,7 @@
 #include "fileio.h"
 #include <ctype.h>
 #include <limits.h>
+#include <math.h>
 
 /* Print a single workout table row */
 void printWorkoutRow(const WorkoutLog *w) {
@@ -36,6 +37,131 @@ double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
         }
     }
     return total;
+}
+
+/* Calculate inclusive date-range workout analytics for one member.
+   Training volume counts external load only: sets x reps x weight (kg). */
+bool calculateMemberWorkoutAnalytics(const GymSystem *sys, int memberId,
+                                     Date startDate, Date endDate,
+                                     WorkoutAnalytics *analytics) {
+    if (!sys || !analytics || memberId <= 0 ||
+        sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS ||
+        !isValidDate(startDate) || !isValidDate(endDate) ||
+        compareDates(startDate, endDate) > 0) {
+        return false;
+    }
+
+    memset(analytics, 0, sizeof(*analytics));
+
+    /* One session means one unique workout date. The data model does not
+       store a visit/session ID or time of day. */
+    Date countedDates[MAX_WORKOUTS];
+    int countedDateCount = 0;
+
+    for (int i = 0; i < sys->workoutCount; ++i) {
+        const WorkoutLog *workout = &sys->workouts[i];
+        if (workout->memberId != memberId) continue;
+        if (!isValidDate(workout->date) ||
+            compareDates(workout->date, startDate) < 0 ||
+            compareDates(workout->date, endDate) > 0) {
+            continue;
+        }
+
+        /* Match the workout logger's accepted ranges and reject NaN/Inf. */
+        if (workout->sets < 1 || workout->sets > 50 ||
+            workout->reps < 1 || workout->reps > 500 ||
+            !isfinite(workout->weight) || workout->weight < 0.0 ||
+            workout->weight > 1000.0 ||
+            workout->duration < 1 || workout->duration > 600) {
+            continue;
+        }
+
+        bool dateAlreadyCounted = false;
+        for (int j = 0; j < countedDateCount; ++j) {
+            if (compareDates(countedDates[j], workout->date) == 0) {
+                dateAlreadyCounted = true;
+                break;
+            }
+        }
+        if (!dateAlreadyCounted) {
+            countedDates[countedDateCount++] = workout->date;
+            analytics->sessions++;
+        }
+
+        analytics->totalSets += workout->sets;
+        analytics->totalReps += (long long)workout->sets * workout->reps;
+        analytics->totalMinutes += workout->duration;
+        analytics->totalVolumeKg += (double)workout->sets *
+                                    (double)workout->reps * workout->weight;
+    }
+    return true;
+}
+
+/* Show a member's training volume and workload for a selected date range. */
+void viewTrainingVolumeReportUI(const GymSystem *sys, int memberId) {
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) {
+        printf("[-] Workout data is unavailable or invalid.\n");
+        pauseScreen();
+        return;
+    }
+
+    clearScreen();
+    printf("==================================================\n");
+    printf("          TRAINING VOLUME & WORKLOAD REPORT       \n");
+    printf("==================================================\n");
+
+    if (memberId <= 0) {
+        memberId = getIntInput("Enter Member ID: ", 1, 999999);
+    }
+    const Member *member = getMemberByIdConst(sys, memberId);
+    if (!member) {
+        printf("\n[-] Member ID %d not found.\n", memberId);
+        pauseScreen();
+        return;
+    }
+
+    Date startDate, endDate;
+    if (!getDateInput("Start Date (YYYY-MM-DD): ", &startDate) ||
+        !getDateInput("End Date (YYYY-MM-DD): ", &endDate)) {
+        printf("\n[-] Could not read the requested date range.\n");
+        pauseScreen();
+        return;
+    }
+    if (compareDates(startDate, endDate) > 0) {
+        printf("\n[-] Start date must not be later than end date.\n");
+        pauseScreen();
+        return;
+    }
+
+    WorkoutAnalytics analytics;
+    if (!calculateMemberWorkoutAnalytics(sys, memberId, startDate, endDate, &analytics)) {
+        printf("\n[-] Could not calculate workout analytics for this date range.\n");
+        pauseScreen();
+        return;
+    }
+
+    char startText[16], endText[16];
+    formatDate(startDate, startText);
+    formatDate(endDate, endText);
+    printf("\nMember: %s (ID: %d)\n", member->name, member->id);
+    printf("Period: %s to %s (inclusive)\n", startText, endText);
+    printf("--------------------------------------------------\n");
+    printf(" Workout Days/Sessions  : %d\n", analytics.sessions);
+    printf(" Total Sets              : %lld\n", analytics.totalSets);
+    printf(" Total Repetitions       : %lld\n", analytics.totalReps);
+    printf(" Total Training Time     : %lld minutes\n", analytics.totalMinutes);
+    printf(" Weighted Training Volume: %.2f kg-reps\n", analytics.totalVolumeKg);
+    if (analytics.sessions > 0) {
+        printf(" Average Volume/Day     : %.2f kg-reps\n",
+               analytics.totalVolumeKg / analytics.sessions);
+    } else {
+        printf(" No workout sessions found in this period.\n");
+    }
+    printf("--------------------------------------------------\n");
+    printf("Note: A session is one unique workout date.\n");
+    printf("Volume = sets x reps x external weight (kg).\n");
+    printf("Bodyweight-only exercise load is not included.\n");
+    pauseScreen();
 }
 
 /* Log a daily workout session */

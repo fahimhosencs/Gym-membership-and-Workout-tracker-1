@@ -22,6 +22,8 @@ jobs:
         run: gcc -Wall -Wextra -std=c99 -Iinclude tests/test_persistence.c src/fileio.c src/utils.c -lm -o persistence_test
       - name: Run persistence regression test
         run: ./persistence_test
+      - name: Run workout analytics unit tests
+        run: make test-workout
 
   windows-mingw:
     runs-on: windows-latest

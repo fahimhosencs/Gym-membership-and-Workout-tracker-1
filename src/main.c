@@ -84,11 +84,12 @@ static void workoutTrackerMenu(GymSystem *sys) {
         printf(" 2. View Workout History (All or Filtered)\n");
         printf(" 3. View Personal Bests (PRs)\n");
         printf(" 4. Delete an Erroneous Workout Log\n");
-        printf(" 5. Back to Admin Menu\n");
+        printf(" 5. Training Volume & Workload Report\n");
+        printf(" 6. Back to Admin Menu\n");
         printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getMenuChoice("Select Option: ", 1, 5);
+        int choice = getMenuChoice("Select Option: ", 1, 6);
         if (choice == -1) return;
         if (choice == -2) { navigationRequest = 2; return; }
         switch (choice) {
@@ -96,7 +97,8 @@ static void workoutTrackerMenu(GymSystem *sys) {
             case 2: viewWorkoutHistoryUI(sys, 0); break;
             case 3: viewPersonalBestsUI(sys, 0); break;
             case 4: deleteWorkoutLogUI(sys); break;
-            case 5: return;
+            case 5: viewTrainingVolumeReportUI(sys, 0); break;
+            case 6: return;
         }
         if (navigationRequest == 2) return;
         if (navigationRequest == 1) navigationRequest = 0;

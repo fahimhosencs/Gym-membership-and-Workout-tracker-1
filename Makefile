@@ -27,7 +27,7 @@ else
     ALL_TARGETS = $(TARGET_CLI)
 endif
 
-.PHONY: all setup run run-cli run-gui clean
+.PHONY: all setup run run-cli run-gui test-workout clean
 
 all: setup $(ALL_TARGETS)
 
@@ -49,6 +49,11 @@ run: run-cli
 
 run-cli: $(TARGET_CLI)
 	./$(BIN_DIR)/$(TARGET_CLI)
+
+# Run deterministic unit tests for date-range workout analytics.
+test-workout: setup
+	$(CC) $(CFLAGS) tests/test_workout_analytics.c $(COMMON_SRC) $(CRYPTO_LIBS) -lm -o $(BIN_DIR)/test_workout_analytics
+	./$(BIN_DIR)/test_workout_analytics
 
 ifeq ($(OS),Windows_NT)
 run-gui: $(TARGET_GUI)
