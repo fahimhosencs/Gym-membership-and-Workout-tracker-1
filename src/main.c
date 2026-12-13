@@ -222,7 +222,8 @@ int main(void) {
 
 
     if (!loadAllData(&systemState)) {
-        printf("[!] Warning: Fresh database initialized.\n");
+        printf("[-] Database loading failed. The application will stop to protect existing data.\n");
+        return 1;
     }
 
     while (1) {

@@ -15,13 +15,13 @@ void viewOverallStatisticsUI(const GymSystem *sys) {
     int activeMembers = 0;
     int expiringSoonMembers = 0;
     int expiredMembers = 0;
-    double totalRevenue = 0.0;
+    double latestPaymentTotal = 0.0;
     int planCount[5] = {0};
 
     for (int i = 0; i < sys->memberCount; i++) {
         if (!sys->members[i].isActive) continue;
         totalMembers++;
-        totalRevenue += sys->members[i].lastPaymentAmount;
+        latestPaymentTotal += sys->members[i].lastPaymentAmount;
 
         MembershipStatus st = getMembershipStatus(sys->members[i].expiryDate);
         if (st == STATUS_ACTIVE) activeMembers++;
@@ -46,7 +46,7 @@ void viewOverallStatisticsUI(const GymSystem *sys) {
     printf("  - Half-Yearly         : %d\n", planCount[PLAN_HALF_YEARLY]);
     printf("  - Yearly              : %d\n", planCount[PLAN_YEARLY]);
     printf("--------------------------------------------------\n");
-    printf(" Total Revenue Collected: $%.2f\n", totalRevenue);
+    printf(" Sum of Latest Member Payments: $%.2f\n", latestPaymentTotal);
     printf(" Total Workouts Logged  : %d\n", sys->workoutCount);
     printf("==================================================\n");
 
@@ -106,13 +106,13 @@ void exportGymSummaryReportToFile(const GymSystem *sys) {
     formatDate(today, todayStr);
 
     int totalMembers = 0, activeMembers = 0, expiringSoon = 0, expired = 0;
-    double totalRevenue = 0.0;
+    double latestPaymentTotal = 0.0;
     int planCount[5] = {0};
 
     for (int i = 0; i < sys->memberCount; i++) {
         if (!sys->members[i].isActive) continue;
         totalMembers++;
-        totalRevenue += sys->members[i].lastPaymentAmount;
+        latestPaymentTotal += sys->members[i].lastPaymentAmount;
 
         MembershipStatus st = getMembershipStatus(sys->members[i].expiryDate);
         if (st == STATUS_ACTIVE) activeMembers++;
@@ -169,7 +169,11 @@ void exportGymSummaryReportToFile(const GymSystem *sys) {
     }
     fprintf(fp, "+-------+----------------------+--------------+--------------+------------+------------+---------------+\n");
 
-    fclose(fp);
+    if (fclose(fp) != 0) {
+        printf("[-] Report could not be fully written to '%s'.\n", filename);
+        pauseScreen();
+        return;
+    }
     printf("[+] Report exported successfully to '%s'!\n", filename);
     pauseScreen();
 }
@@ -193,7 +197,7 @@ void exportMemberReportToFile(const GymSystem *sys, int memberId) {
     }
 
     char filename[64];
-    sprintf(filename, "member_report_%d.txt", m->id);
+    snprintf(filename, sizeof(filename), "member_report_%d.txt", m->id);
 
     FILE *fp = fopen(filename, "w");
     if (!fp) {
@@ -245,7 +249,11 @@ void exportMemberReportToFile(const GymSystem *sys, int memberId) {
     }
     fprintf(fp, "+--------+------------+----------------------+------+------+-----------+-------------+\n");
 
-    fclose(fp);
+    if (fclose(fp) != 0) {
+        printf("[-] Member report could not be fully written to '%s'.\n", filename);
+        pauseScreen();
+        return;
+    }
     printf("[+] Member dossier successfully exported to '%s'!\n", filename);
     pauseScreen();
 }

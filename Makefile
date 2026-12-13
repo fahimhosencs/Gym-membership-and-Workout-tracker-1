@@ -7,38 +7,42 @@ BIN_DIR = bin
 DATA_DIR = data
 
 ifeq ($(OS),Windows_NT)
-    TARGET_CLI = gym_tracker.exe
-    TARGET_GUI = gym_tracker_gui.exe
-    GUI_LIBS = -mwindows -lcomctl32 -lgdi32
-    MKDIR = if not exist $(1) mkdir $(1)
-    RM = del /Q /F
+    TARGET_CLI = $(BIN_DIR)/gym_tracker.exe
+    TARGET_GUI = $(BIN_DIR)/gym_tracker_gui.exe
+    GUI_FLAGS = -mwindows -lcomctl32 -lgdi32
+    MKDIR = if not exist $(BIN_DIR) mkdir $(BIN_DIR) & if not exist $(DATA_DIR) mkdir $(DATA_DIR)
+    TARGETS = $(TARGET_CLI) $(TARGET_GUI)
 else
-    TARGET_CLI = gym_tracker
-    TARGET_GUI = gym_tracker_gui
-    GUI_LIBS = 
-    MKDIR = mkdir -p $(1)
-    RM = rm -f
+    TARGET_CLI = $(BIN_DIR)/gym_tracker
+    TARGET_GUI =
+    GUI_FLAGS =
+    MKDIR = mkdir -p $(BIN_DIR) $(DATA_DIR)
+    TARGETS = $(TARGET_CLI)
 endif
 
-all: setup $(TARGET_CLI) $(TARGET_GUI)
+.PHONY: all setup run run-cli clean
+
+all: setup $(TARGETS)
 
 setup:
-	@$(call MKDIR, $(BIN_DIR))
-	@$(call MKDIR, $(DATA_DIR))
+	@$(MKDIR)
 
-$(TARGET_CLI): $(CLI_SRC)
-	$(CC) $(CFLAGS) $(CLI_SRC) -o $(TARGET_CLI)
-	@copy /Y $(TARGET_CLI) $(BIN_DIR)\$(TARGET_CLI) >nul 2>&1 || true
+$(TARGET_CLI): $(CLI_SRC) | setup
+	$(CC) $(CFLAGS) $(CLI_SRC) -o $@
 
-$(TARGET_GUI): $(GUI_SRC)
-	$(CC) $(CFLAGS) $(GUI_SRC) $(GUI_LIBS) -o $(TARGET_GUI)
-	@copy /Y $(TARGET_GUI) $(BIN_DIR)\$(TARGET_GUI) >nul 2>&1 || true
+ifeq ($(OS),Windows_NT)
+$(TARGET_GUI): $(GUI_SRC) | setup
+	$(CC) $(CFLAGS) $(GUI_SRC) $(GUI_FLAGS) -o $@
+endif
 
-run: $(TARGET_GUI)
-	./$(TARGET_GUI)
+run: run-cli
 
 run-cli: $(TARGET_CLI)
 	./$(TARGET_CLI)
 
 clean:
-	$(RM) $(TARGET_CLI) $(TARGET_GUI)
+ifeq ($(OS),Windows_NT)
+	-del /Q /F $(BIN_DIR)\gym_tracker.exe $(BIN_DIR)\gym_tracker_gui.exe 2>NUL
+else
+	rm -f $(BIN_DIR)/gym_tracker
+endif

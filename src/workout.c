@@ -3,6 +3,7 @@
 #include "utils.h"
 #include "fileio.h"
 #include <ctype.h>
+#include <limits.h>
 
 
 void printWorkoutRow(const WorkoutLog *w) {
@@ -15,6 +16,7 @@ void printWorkoutRow(const WorkoutLog *w) {
 
 
 int getMemberWorkoutCount(const GymSystem *sys, int memberId) {
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) return 0;
     int count = 0;
     for (int i = 0; i < sys->workoutCount; i++) {
         if (sys->workouts[i].memberId == memberId) {
@@ -26,6 +28,7 @@ int getMemberWorkoutCount(const GymSystem *sys, int memberId) {
 
 
 double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) return 0.0;
     double total = 0;
     for (int i = 0; i < sys->workoutCount; i++) {
         if (sys->workouts[i].memberId == memberId) {
@@ -37,7 +40,8 @@ double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
 
 
 void logWorkoutUI(GymSystem *sys, int memberId) {
-    if (sys->workoutCount >= MAX_WORKOUTS) {
+    if (!sys || sys->workoutCount < 0 || sys->workoutCount >= MAX_WORKOUTS ||
+        sys->nextWorkoutId <= 0 || sys->nextWorkoutId == INT_MAX) {
         printf("\n[-] Error: Workout log storage full (%d max).\n", MAX_WORKOUTS);
         pauseScreen();
         return;
@@ -73,11 +77,19 @@ void logWorkoutUI(GymSystem *sys, int memberId) {
     entry.duration = getIntInput("Duration in minutes (1-600): ", 1, 600);
     getDateInput("Workout Date", &entry.date);
 
+    int previousCount = sys->workoutCount;
+    int previousNextId = sys->nextWorkoutId;
     sys->workouts[sys->workoutCount] = entry;
     sys->workoutCount++;
     sys->nextWorkoutId++;
 
-    saveWorkouts(sys);
+    if (!saveWorkouts(sys)) {
+        sys->workoutCount = previousCount;
+        sys->nextWorkoutId = previousNextId;
+        printf("\n[-] Could not save the workout. No record was added.\n");
+        pauseScreen();
+        return;
+    }
 
     printf("\n[+] Workout recorded successfully! (Log ID: %d)\n", entry.workoutId);
     pauseScreen();
@@ -207,10 +219,10 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
     }
 
 
-    char uniqueExercises[100][MAX_EXERCISE_LEN];
-    double maxWeights[100];
-    int maxReps[100];
-    Date bestDates[100];
+    char uniqueExercises[MAX_WORKOUTS][MAX_EXERCISE_LEN];
+    double maxWeights[MAX_WORKOUTS];
+    int maxReps[MAX_WORKOUTS];
+    Date bestDates[MAX_WORKOUTS];
     int distinctCount = 0;
 
     for (int i = 0; i < sys->workoutCount; i++) {
@@ -226,8 +238,10 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
         }
 
         if (foundIdx == -1) {
-            if (distinctCount < 100) {
-                strcpy(uniqueExercises[distinctCount], w->exerciseName);
+            if (distinctCount < MAX_WORKOUTS) {
+                strncpy(uniqueExercises[distinctCount], w->exerciseName,
+                        sizeof(uniqueExercises[distinctCount]) - 1);
+                uniqueExercises[distinctCount][sizeof(uniqueExercises[distinctCount]) - 1] = '\0';
                 maxWeights[distinctCount] = w->weight;
                 maxReps[distinctCount] = w->reps;
                 bestDates[distinctCount] = w->date;
@@ -294,12 +308,21 @@ void deleteWorkoutLogUI(GymSystem *sys) {
     printf("\nAre you sure you want to delete this workout log?\n 1. Yes\n 2. Cancel\n");
     int confirm = getIntInput("Choice (1-2): ", 1, 2);
     if (confirm == 1) {
+        WorkoutLog removedEntry = sys->workouts[foundIdx];
         for (int i = foundIdx; i < sys->workoutCount - 1; i++) {
             sys->workouts[i] = sys->workouts[i + 1];
         }
         sys->workoutCount--;
-        saveWorkouts(sys);
-        printf("\n[+] Workout record #%d deleted successfully.\n", logId);
+        if (!saveWorkouts(sys)) {
+            for (int i = sys->workoutCount; i > foundIdx; i--) {
+                sys->workouts[i] = sys->workouts[i - 1];
+            }
+            sys->workouts[foundIdx] = removedEntry;
+            sys->workoutCount++;
+            printf("\n[-] Could not save deletion. The workout record was restored.\n");
+        } else {
+            printf("\n[+] Workout record #%d deleted successfully.\n", logId);
+        }
     } else {
         printf("\n[*] Operation cancelled.\n");
     }
