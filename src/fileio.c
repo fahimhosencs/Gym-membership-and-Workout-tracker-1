@@ -32,7 +32,7 @@ static bool writeDataHeader(FILE *fp, size_t recordSize, int count, int nextId) 
     return fwrite(&header, sizeof(header), 1, fp) == 1;
 }
 
-/* Accept the previous count/nextId header for backward-compatible migration. */
+ 
 static bool readDataHeader(FILE *fp, size_t expectedRecordSize,
                            int maxCount, int *count, int *nextId) {
     DataFileHeader header;
@@ -73,7 +73,7 @@ static bool readDataHeader(FILE *fp, size_t expectedRecordSize,
 #endif
 
 
-/* Replace a data file only after the complete temporary file has been flushed. */
+ 
 static bool replaceFileAtomically(const char *temporaryPath, const char *finalPath) {
 #ifdef _WIN32
     return MoveFileExA(temporaryPath, finalPath,
@@ -83,7 +83,7 @@ static bool replaceFileAtomically(const char *temporaryPath, const char *finalPa
 #endif
 }
 
-/* Initialize directory */
+ 
 void initFileStorage(void) {
     CREATE_DIR("data");
 }
@@ -128,7 +128,7 @@ static bool memberIdExists(const GymSystem *sys, int memberId) {
     return false;
 }
 
-/* Save members to binary file */
+ 
 bool saveMembers(const GymSystem *sys) {
     if (!sys || sys->memberCount < 0 || sys->memberCount > MAX_MEMBERS ||
         sys->nextMemberId <= 0) {
@@ -168,7 +168,7 @@ bool saveMembers(const GymSystem *sys) {
     return ok;
 }
 
-/* Load members from binary file */
+ 
 bool loadMembers(GymSystem *sys) {
     if (!sys) return false;
     initFileStorage();
@@ -220,7 +220,7 @@ bool loadMembers(GymSystem *sys) {
     return true;
 }
 
-/* Save workouts to binary file */
+ 
 bool saveWorkouts(const GymSystem *sys) {
     if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS ||
         sys->nextWorkoutId <= 0) {
@@ -262,7 +262,7 @@ bool saveWorkouts(const GymSystem *sys) {
     return ok;
 }
 
-/* Load workouts from binary file */
+ 
 bool loadWorkouts(GymSystem *sys) {
     if (!sys) return false;
     initFileStorage();
@@ -329,7 +329,7 @@ static bool validPaymentRecord(const PaymentRecord *payment) {
            memchr(payment->note, '\0', sizeof(payment->note)) != NULL;
 }
 
-/* Save payment transactions independently of member profile records. */
+ 
 bool savePayments(const GymSystem *sys) {
     if (!sys || sys->paymentCount < 0 || sys->paymentCount > MAX_PAYMENTS ||
         sys->nextPaymentId <= 0) return false;
@@ -362,7 +362,7 @@ bool savePayments(const GymSystem *sys) {
     return ok;
 }
 
-/* Load the ledger. Legacy databases are seeded with each member's latest known payment. */
+ 
 bool loadPayments(GymSystem *sys) {
     if (!sys) return false;
     initFileStorage();
@@ -429,7 +429,7 @@ bool loadPayments(GymSystem *sys) {
     return true;
 }
 
-/* Save all three persistent data files as one recoverable transaction. */
+ 
 bool saveAllData(const GymSystem *sys) {
     if (!sys || !beginDatabaseTransaction()) return false;
 
@@ -441,7 +441,7 @@ bool saveAllData(const GymSystem *sys) {
     return finishDatabaseTransaction(true);
 }
 
-/* Load members, workouts, and payment history */
+ 
 bool loadAllData(GymSystem *sys) {
     if (!sys || !recoverPendingDatabaseTransaction()) return false;
 
@@ -449,7 +449,7 @@ bool loadAllData(GymSystem *sys) {
     bool okWorkouts = loadWorkouts(sys);
     bool okPayments = okMembers && okWorkouts ? loadPayments(sys) : false;
     if (!okMembers || !okWorkouts || !okPayments) {
-        /* Never continue with a partially loaded database. */
+         
         sys->memberCount = 0;
         sys->workoutCount = 0;
         sys->nextMemberId = 1001;
@@ -461,7 +461,7 @@ bool loadAllData(GymSystem *sys) {
     return true;
 }
 
-/* File copy helper for backups */
+ 
 static bool copyBinaryFile(const char *srcPath, const char *dstPath) {
     FILE *src = fopen(srcPath, "rb");
     if (!src) return false;
@@ -504,11 +504,11 @@ static bool copyBinaryFile(const char *srcPath, const char *dstPath) {
 }
 
 
-/*
- * Write-ahead recovery journal for coordinated database writes.
- * Version 1 journals (member/payment only) remain readable for crash recovery.
- * Version 2 snapshots all three data files before any coordinated replacement.
- */
+ 
+
+
+
+
 typedef struct {
     char magic[8];
     uint32_t version;
@@ -523,7 +523,7 @@ static const char DATABASE_JOURNAL_MAGIC[8] = {'G','Y','M','T','X','N','1','\0'}
 #define DATABASE_PAYMENTS_BACKUP "data/payments.txn.bak"
 #define DATABASE_WORKOUTS_BACKUP "data/workouts.txn.bak"
 
-/* Keep the old journal path readable so an interrupted older build can recover. */
+ 
 #define LEGACY_MEMBER_PAYMENT_JOURNAL "data/member_payment.txn"
 
 static bool fileExistsForTransaction(const char *path, bool *exists) {
@@ -550,7 +550,7 @@ static bool recoverJournalAtPath(const char *journalPath, bool legacyPath) {
     FILE *journalFile = fopen(journalPath, "rb");
     if (!journalFile) return errno == ENOENT;
 
-    /* Read the stable v1 prefix first, then read the v2 workout flag if present. */
+     
     struct {
         char magic[8];
         uint32_t version;
@@ -601,7 +601,7 @@ static bool recoverPendingDatabaseTransaction(void) {
 static bool beginDatabaseTransaction(void) {
     bool journalExists = false;
     bool hadMembers = false, hadPayments = false, hadWorkouts = false;
-    /* Never overwrite snapshots belonging to a transaction still awaiting recovery. */
+     
     if (!fileExistsForTransaction(DATABASE_JOURNAL, &journalExists) || journalExists) {
         return false;
     }
@@ -653,7 +653,7 @@ static bool finishDatabaseTransaction(bool committed) {
     }
 
     if (remove(journalPath) != 0) {
-        /* Leave the journal intact if cleanup fails; startup will safely roll back. */
+         
         return false;
     }
     remove(DATABASE_MEMBERS_BACKUP);
@@ -673,7 +673,7 @@ bool saveMemberAndPaymentsAtomically(const GymSystem *sys) {
     return finishDatabaseTransaction(true);
 }
 
-/* A single archive keeps all three database snapshots in one atomic file. */
+ 
 typedef struct {
     char magic[8];
     uint32_t version;
@@ -717,7 +717,7 @@ static bool appendBackupFile(FILE *archive, const char *path, uint64_t expectedS
 }
 
 
-/* Parse and validate an archived database file before touching live data. */
+ 
 static bool validateBackupMembers(const char *path, GymSystem *candidate) {
     FILE *fp = fopen(path, "rb");
     if (!fp) return false;
@@ -803,10 +803,10 @@ static bool extractArchiveEntry(FILE *archive, uint64_t size, const char *path) 
     return ok;
 }
 
-/*
- * Restore only a fully validated archive. The existing transaction journal
- * makes the three live-file replacements recoverable as one operation.
- */
+ 
+
+
+
 bool restoreDataBackup(GymSystem *sys) {
     if (!sys || !recoverPendingDatabaseTransaction()) return false;
 
@@ -869,7 +869,7 @@ bool restoreDataBackup(GymSystem *sys) {
         return false;
     }
     if (!finishDatabaseTransaction(true)) {
-        /* Leave the journal for startup recovery; do not expose uncommitted state in memory. */
+         
         return false;
     }
 
@@ -878,7 +878,7 @@ bool restoreDataBackup(GymSystem *sys) {
     return true;
 }
 
-/* Create one consistent, atomically-published backup bundle. */
+ 
 bool createDataBackup(void) {
     if (!recoverPendingDatabaseTransaction()) {
         printf("[-] Backup cancelled: pending database recovery could not be completed.\n");
