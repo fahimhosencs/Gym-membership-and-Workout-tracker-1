@@ -54,7 +54,7 @@ static void membershipPlansMenu(GymSystem *sys) {
         printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getMenuChoice("Select Option: ", 1, 6);
+        int choice = getMenuChoice("Select Option: ", 1, 5);
         if (choice == -1) return;
         if (choice == -2) { navigationRequest = 2; return; }
         switch (choice) {
