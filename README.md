@@ -207,7 +207,7 @@ See [CONTRIBUTIONS.md](CONTRIBUTIONS.md) for module ownership, implementation wo
 ## Workout Analytics
 
 From **Admin Dashboard → Workout Tracker → Training Volume & Workload Report**, select a member and an inclusive start/end date range. The report calculates:
-- Number of workout sessions
+- Number of workout sessions (unique workout dates; multiple exercise logs on one date count as one session)
 - Total sets and repetitions
 - Total workout duration
 - Weighted training volume, calculated as sets × reps × external weight (kg)
