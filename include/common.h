@@ -18,14 +18,14 @@
 #define WORKOUTS_FILE "data/workouts.dat"
 #define DEFAULT_ADMIN_PASSWORD "admin123"
 
-/* Date Structure */
+
 typedef struct {
     int day;
     int month;
     int year;
 } Date;
 
-/* Membership Plan Types */
+
 typedef enum {
     PLAN_MONTHLY = 1,
     PLAN_QUARTERLY = 2,
@@ -33,7 +33,7 @@ typedef enum {
     PLAN_YEARLY = 4
 } PlanType;
 
-/* Member Structure */
+
 typedef struct {
     int id;
     char name[MAX_NAME_LEN];
@@ -46,22 +46,22 @@ typedef struct {
     Date expiryDate;
     double lastPaymentAmount;
     Date lastPaymentDate;
-    int isActive; /* 1 = active, 0 = deleted */
+    int isActive;
 } Member;
 
-/* Workout Record Structure */
+
 typedef struct {
     int workoutId;
     int memberId;
     char exerciseName[MAX_EXERCISE_LEN];
     int sets;
     int reps;
-    double weight;    /* weight in kg */
-    int duration;     /* duration in minutes */
+    double weight;
+    int duration;
     Date date;
 } WorkoutLog;
 
-/* System Context Structure */
+
 typedef struct {
     Member members[MAX_MEMBERS];
     int memberCount;
@@ -71,4 +71,4 @@ typedef struct {
     int nextWorkoutId;
 } GymSystem;
 
-#endif /* COMMON_H */
+#endif
