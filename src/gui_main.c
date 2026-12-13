@@ -14,7 +14,7 @@
 #include "auth.h"
 #include "utils.h"
 
-/* Control IDs */
+
 #define ID_TAB_CONTROL          1001
 #define ID_BTN_ADD_MEMBER       1002
 #define ID_BTN_DELETE_MEMBER    1003
@@ -45,26 +45,26 @@
 #define ID_BTN_CREATE_BACKUP    1032
 #define ID_EDIT_REPORTS_VIEW    1033
 
-/* Global State */
+
 static GymSystem g_sys;
 static HINSTANCE g_hInstance;
 static HWND g_hMainWnd;
 static HWND g_hTab;
 static HFONT g_hFont;
 static int g_currentTab = 0;
-static int g_memberFilterStatus = -1; /* -1: All, 0: Active, 1: Expiring Soon, 2: Expired */
+static int g_memberFilterStatus = -1;
 static char g_searchKeyword[64] = {0};
 
-/* Child Window Handles per Tab */
-/* Tab 0: Members */
+
+
 static HWND g_hLblSearch, g_hEditSearch, g_hBtnSearch, g_hBtnResetSearch;
 static HWND g_hBtnAddMember, g_hBtnDeleteMember, g_hListMembers;
 
-/* Tab 1: Plans & Renewals */
+
 static HWND g_hBtnFilterAll, g_hBtnFilterActive, g_hBtnFilterExpiring, g_hBtnFilterExpired;
 static HWND g_hLblRenewMember, g_hComboRenewMember, g_hLblNewPlan, g_hComboPlans, g_hBtnRenew;
 
-/* Tab 2: Workout Tracker */
+
 static HWND g_hLblWoMember, g_hComboWoMember;
 static HWND g_hLblExercise, g_hEditExercise;
 static HWND g_hLblSets, g_hEditSets;
@@ -73,29 +73,29 @@ static HWND g_hLblWeight, g_hEditWeight;
 static HWND g_hLblDuration, g_hEditDuration;
 static HWND g_hBtnLogWorkout, g_hBtnViewPRs, g_hListWorkouts;
 
-/* Tab 3: Reports & Analytics */
+
 static HWND g_hEditReports, g_hBtnExportSummary, g_hBtnExportMember;
 
-/* Tab 4: About & Team */
+
 static HWND g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup;
 
-/* Forward Declarations */
+
 static void populateMembersList(void);
 static void populateWorkoutsList(int filterMemberId);
 static void refreshMemberCombos(void);
 static void updateReportsText(void);
 static void switchTab(int tabIndex);
 
-/* Set control font helper */
+
 static void setControlFont(HWND hWnd) {
     if (g_hFont && hWnd) {
         SendMessage(hWnd, WM_SETFONT, (WPARAM)g_hFont, TRUE);
     }
 }
 
-/* ========================================================================= */
-/* DIALOG: ADD NEW MEMBER                                                    */
-/* ========================================================================= */
+
+
+
 typedef struct {
     HWND hEditName, hEditAge, hComboGender, hEditPhone, hEditAddress, hComboPlan;
 } AddMemberDialogControls;
@@ -188,7 +188,7 @@ static void showAddMemberDialog(HWND hParent) {
         hParent, NULL, g_hInstance, NULL
     );
 
-    /* Labels and Edit fields */
+
     HWND hLbl1 = CreateWindow("Static", "Full Name:", WS_VISIBLE | WS_CHILD, 25, 20, 100, 20, hDlg, NULL, g_hInstance, NULL);
     g_dlgAdd.hEditName = CreateWindowEx(WS_EX_CLIENTEDGE, "Edit", "", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 130, 18, 230, 24, hDlg, NULL, g_hInstance, NULL);
 
@@ -251,9 +251,9 @@ static void showAddMemberDialog(HWND hParent) {
     updateReportsText();
 }
 
-/* ========================================================================= */
-/* DIALOG: VIEW PERSONAL BESTS (PRs)                                         */
-/* ========================================================================= */
+
+
+
 static void showPersonalBestsDialog(HWND hParent, int memberId) {
     const Member *m = getMemberByIdConst(&g_sys, memberId);
     if (!m) return;
@@ -298,7 +298,7 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
     lvc.cx = 90;
     ListView_InsertColumn(hList, 3, &lvc);
 
-    /* Collect distinct PRs */
+
     char uniqueExercises[100][MAX_EXERCISE_LEN];
     double maxWeights[100];
     int maxReps[100];
@@ -326,7 +326,7 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
                 distinctCount++;
             }
         } else {
-            if (w->weight > maxWeights[foundIdx] || 
+            if (w->weight > maxWeights[foundIdx] ||
                (w->weight == maxWeights[foundIdx] && w->reps > maxReps[foundIdx])) {
                 maxWeights[foundIdx] = w->weight;
                 maxReps[foundIdx] = w->reps;
@@ -377,9 +377,9 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
     SetActiveWindow(hParent);
 }
 
-/* ========================================================================= */
-/* POPULATE LISTVIEWS & DATA REFRESH                                         */
-/* ========================================================================= */
+
+
+
 static void populateMembersList(void) {
     if (!g_hListMembers) return;
     ListView_DeleteAllItems(g_hListMembers);
@@ -389,13 +389,13 @@ static void populateMembersList(void) {
         const Member *m = &g_sys.members[i];
         if (!m->isActive) continue;
 
-        /* Filter status check */
+
         MembershipStatus st = getMembershipStatus(m->expiryDate);
         if (g_memberFilterStatus == 0 && st != STATUS_ACTIVE) continue;
         if (g_memberFilterStatus == 1 && st != STATUS_EXPIRING_SOON) continue;
         if (g_memberFilterStatus == 2 && st != STATUS_EXPIRED) continue;
 
-        /* Keyword check */
+
         if (strlen(g_searchKeyword) > 0) {
             char idStr[16];
             sprintf(idStr, "%d", m->id);
@@ -556,9 +556,9 @@ static void updateReportsText(void) {
     SetWindowText(g_hEditReports, buffer);
 }
 
-/* ========================================================================= */
-/* TAB SWITCHING                                                             */
-/* ========================================================================= */
+
+
+
 static void showControls(HWND *ctrls, size_t count, BOOL bShow) {
     int cmd = bShow ? SW_SHOW : SW_HIDE;
     for (size_t i = 0; i < count; i++) {
@@ -596,20 +596,20 @@ static void switchTab(int tabIndex) {
     }
 }
 
-/* ========================================================================= */
-/* MAIN WINDOW PROCEDURE                                                     */
-/* ========================================================================= */
+
+
+
 static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CREATE: {
             InitCommonControls();
 
-            /* Modern Segoe UI Font */
+
             g_hFont = CreateFont(17, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                  DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                  CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
 
-            /* Create Main Tab Control */
+
             g_hTab = CreateWindow(
                 WC_TABCONTROL, "",
                 WS_CHILD | WS_CLIPSIBLINGS | WS_VISIBLE,
@@ -633,9 +633,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             tie.pszText = "  About & Security  ";
             TabCtrl_InsertItem(g_hTab, 4, &tie);
 
-            /* ------------------------------------------------------------- */
-            /* TAB 0 & 1: MEMBERS LIST VIEW                                  */
-            /* ------------------------------------------------------------- */
+
+
+
             g_hListMembers = CreateWindowEx(
                 WS_EX_CLIENTEDGE, WC_LISTVIEW, "",
                 WS_CHILD | LVS_REPORT | LVS_SINGLESEL | WS_VISIBLE,
@@ -656,7 +656,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 ListView_InsertColumn(g_hListMembers, i, &lvc);
             }
 
-            /* Tab 0 Header Controls */
+
             g_hLblSearch = CreateWindow("Static", "Search:", WS_CHILD | WS_VISIBLE, 25, 53, 55, 20, hWnd, NULL, g_hInstance, NULL);
             g_hEditSearch = CreateWindowEx(WS_EX_CLIENTEDGE, "Edit", "", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 80, 50, 200, 26, hWnd, (HMENU)ID_EDIT_SEARCH, g_hInstance, NULL);
             g_hBtnSearch = CreateWindow("Button", "Find", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 285, 49, 70, 28, hWnd, (HMENU)ID_BTN_SEARCH_MEMBER, g_hInstance, NULL);
@@ -664,7 +664,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             g_hBtnAddMember = CreateWindow("Button", "+ Add New Member", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 675, 49, 140, 28, hWnd, (HMENU)ID_BTN_ADD_MEMBER, g_hInstance, NULL);
             g_hBtnDeleteMember = CreateWindow("Button", "Delete Selected", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 825, 49, 130, 28, hWnd, (HMENU)ID_BTN_DELETE_MEMBER, g_hInstance, NULL);
 
-            /* Tab 1 Header Controls (Plans & Renewals) */
+
             g_hBtnFilterAll = CreateWindow("Button", "Show All", WS_CHILD | BS_PUSHBUTTON, 25, 50, 80, 28, hWnd, (HMENU)ID_BTN_FILTER_ALL, g_hInstance, NULL);
             g_hBtnFilterActive = CreateWindow("Button", "Active Only", WS_CHILD | BS_PUSHBUTTON, 110, 50, 95, 28, hWnd, (HMENU)ID_BTN_FILTER_ACTIVE, g_hInstance, NULL);
             g_hBtnFilterExpiring = CreateWindow("Button", "Expiring Soon", WS_CHILD | BS_PUSHBUTTON, 210, 50, 105, 28, hWnd, (HMENU)ID_BTN_FILTER_EXPIRING, g_hInstance, NULL);
@@ -682,9 +682,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
             g_hBtnRenew = CreateWindow("Button", "Renew / Pay", WS_CHILD | BS_DEFPUSHBUTTON, 860, 49, 95, 28, hWnd, (HMENU)ID_BTN_RENEW_PLAN, g_hInstance, NULL);
 
-            /* ------------------------------------------------------------- */
-            /* TAB 2: WORKOUT TRACKER                                        */
-            /* ------------------------------------------------------------- */
+
+
+
             g_hLblWoMember = CreateWindow("Static", "Member:", WS_CHILD, 25, 53, 60, 20, hWnd, NULL, g_hInstance, NULL);
             g_hComboWoMember = CreateWindow("ComboBox", "", WS_CHILD | CBS_DROPDOWNLIST, 90, 50, 170, 150, hWnd, (HMENU)ID_COMBO_WO_MEMBER, g_hInstance, NULL);
 
@@ -727,9 +727,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
             g_hBtnViewPRs = CreateWindow("Button", "View Personal Bests (PRs) for Selected Member", WS_CHILD | BS_PUSHBUTTON, 25, 545, 340, 32, hWnd, (HMENU)ID_BTN_VIEW_PRS, g_hInstance, NULL);
 
-            /* ------------------------------------------------------------- */
-            /* TAB 3: REPORTS & ANALYTICS                                    */
-            /* ------------------------------------------------------------- */
+
+
+
             g_hEditReports = CreateWindowEx(
                 WS_EX_CLIENTEDGE, "Edit", "",
                 WS_CHILD | ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_HSCROLL,
@@ -741,9 +741,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             g_hBtnExportSummary = CreateWindow("Button", "Export Summary Report to File (gym_summary_report.txt)", WS_CHILD | BS_DEFPUSHBUTTON, 25, 550, 420, 34, hWnd, (HMENU)ID_BTN_EXPORT_SUMMARY, g_hInstance, NULL);
             g_hBtnExportMember = CreateWindow("Button", "Export Member Dossier (member_report_<id>.txt)", WS_CHILD | BS_PUSHBUTTON, 460, 550, 360, 34, hWnd, (HMENU)ID_BTN_EXPORT_MEMBER, g_hInstance, NULL);
 
-            /* ------------------------------------------------------------- */
-            /* TAB 4: ABOUT & TEAM                                           */
-            /* ------------------------------------------------------------- */
+
+
+
             g_hLblAboutHeader = CreateWindow(
                 "Static",
                 "Project Title: Gym Membership and Workout Tracker in C\r\n"
@@ -772,7 +772,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
             g_hBtnBackup = CreateWindow("Button", "Create Database Backup Now (members_backup.dat)", WS_CHILD | BS_DEFPUSHBUTTON, 35, 410, 400, 36, hWnd, (HMENU)ID_BTN_CREATE_BACKUP, g_hInstance, NULL);
 
-            /* Apply Segoe UI Font to all relevant handles */
+
             HWND allControls[] = {
                 g_hLblSearch, g_hEditSearch, g_hBtnSearch, g_hBtnResetSearch, g_hBtnAddMember, g_hBtnDeleteMember,
                 g_hBtnFilterAll, g_hBtnFilterActive, g_hBtnFilterExpiring, g_hBtnFilterExpired,
@@ -786,7 +786,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 setControlFont(allControls[i]);
             }
 
-            /* Initialize with Tab 0 */
+
             refreshMemberCombos();
             switchTab(0);
             break;
@@ -1013,9 +1013,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
     return 0;
 }
 
-/* ========================================================================= */
-/* WINMAIN ENTRY POINT                                                       */
-/* ========================================================================= */
+
+
+
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {
     (void)hPrevInstance;
     (void)lpCmdLine;
@@ -1023,7 +1023,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     g_hInstance = hInstance;
     memset(&g_sys, 0, sizeof(GymSystem));
 
-    /* Initialize Windows Common Controls (Tab & ListView) */
+
     INITCOMMONCONTROLSEX icex;
     icex.dwSize = sizeof(INITCOMMONCONTROLSEX);
     icex.dwICC = ICC_TAB_CLASSES | ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES;
@@ -1050,7 +1050,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         return 0;
     }
 
-    /* Window centered on screen */
+
     int w = 1000;
     int h = 680;
     int x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;
