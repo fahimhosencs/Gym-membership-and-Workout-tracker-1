@@ -14,7 +14,7 @@
 #include <unistd.h>
 #endif
 
-/* Return current system date */
+ 
 Date getCurrentDate(void) {
     time_t t = time(NULL);
     struct tm tm_info;
@@ -31,14 +31,14 @@ Date getCurrentDate(void) {
     return d;
 }
 
-/* Leap year test */
+ 
 bool isLeapYear(int year) {
     if (year % 400 == 0) return true;
     if (year % 100 == 0) return false;
     return (year % 4 == 0);
 }
 
-/* Get days in a specific month */
+ 
 int getDaysInMonth(int month, int year) {
     static const int daysPerMonth[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
     if (month < 1 || month > 12) return 0;
@@ -48,7 +48,7 @@ int getDaysInMonth(int month, int year) {
     return daysPerMonth[month - 1];
 }
 
-/* Validate date */
+ 
 bool isValidDate(Date d) {
     if (d.year < 1900 || d.year > 2100) return false;
     if (d.month < 1 || d.month > 12) return false;
@@ -57,13 +57,13 @@ bool isValidDate(Date d) {
     return true;
 }
 
-/* Format date as YYYY-MM-DD */
+ 
 void formatDate(Date d, char *buffer) {
     if (!buffer) return;
     sprintf(buffer, "%04d-%02d-%02d", d.year, d.month, d.day);
 }
 
-/* Compare two dates: -1 if d1 < d2, 0 if equal, 1 if d1 > d2 */
+ 
 int compareDates(Date d1, Date d2) {
     if (d1.year != d2.year) {
         return (d1.year < d2.year) ? -1 : 1;
@@ -77,7 +77,7 @@ int compareDates(Date d1, Date d2) {
     return 0;
 }
 
-/* Add months to date, properly handling month ends and leap years */
+ 
 Date addMonthsToDate(Date start, int months) {
     Date result = start;
     int totalMonths = (result.year * 12) + (result.month - 1) + months;
@@ -91,19 +91,19 @@ Date addMonthsToDate(Date start, int months) {
     return result;
 }
 
-/* Helper to convert date to Julian-like day number for distance calculation */
+ 
 static long dateToDayNumber(Date d) {
     long m = (d.month + 9) % 12;
     long y = d.year - m / 10;
     return 365 * y + y / 4 - y / 100 + y / 400 + (m * 306 + 5) / 10 + (d.day - 1);
 }
 
-/* Returns difference in days (d2 - d1) */
+ 
 int daysBetweenDates(Date d1, Date d2) {
     return (int)(dateToDayNumber(d2) - dateToDayNumber(d1));
 }
 
-/* Clear console */
+ 
 void clearScreen(void) {
 #ifdef _WIN32
     system("cls");
@@ -112,15 +112,15 @@ void clearScreen(void) {
 #endif
 }
 
-/* Navigation request shared by console screens. */
+ 
 int navigationRequest = 0;
 
-/* Display a separate navigation section for every result screen. */
+ 
 void printNavigationOptions(void) {
     printf("\n--- Navigation ---\n 0. Previous Section\n 9. Return to Main Menu\n");
 }
 
-/* Enter continues, 0/B returns, and 9/M opens the main menu. */
+ 
 void pauseScreen(void) {
     char input[32];
     printNavigationOptions();
@@ -134,7 +134,7 @@ void pauseScreen(void) {
     }
 }
 
-/* Trim leading and trailing whitespace */
+ 
 void trimWhitespace(char *str) {
     if (!str) return;
     char *start = str;
@@ -155,7 +155,7 @@ void trimWhitespace(char *str) {
     }
 }
 
-/* Safe string input with trim and length validation */
+ 
 bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty) {
     char buffer[256];
     if (!dest || maxLen <= 0) return false;
@@ -189,7 +189,7 @@ bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty)
     }
 }
 
-/* Safe integer input with range check */
+ 
 int getIntInput(const char *prompt, int minVal, int maxVal) {
     char buffer[64];
     int value;
@@ -226,7 +226,7 @@ int getIntInput(const char *prompt, int minVal, int maxVal) {
     return value;
 }
 
-/* Read a menu choice. Press B to return to the previous menu. */
+ 
 int getMenuChoice(const char *prompt, int minVal, int maxVal) {
     char buffer[64];
     while (1) {
@@ -259,7 +259,7 @@ int getMenuChoice(const char *prompt, int minVal, int maxVal) {
     }
 }
 
-/* Safe double input with range check */
+ 
 double getDoubleInput(const char *prompt, double minVal, double maxVal) {
     char buffer[64];
     double value;
@@ -295,7 +295,7 @@ double getDoubleInput(const char *prompt, double minVal, double maxVal) {
     return value;
 }
 
-/* Safe Date input in YYYY-MM-DD or DD-MM-YYYY format */
+ 
 bool getDateInput(const char *prompt, Date *outDate) {
     char buffer[64];
     if (!outDate) return false;
@@ -324,7 +324,7 @@ bool getDateInput(const char *prompt, Date *outDate) {
                 return true;
             }
         }
-        /* Also allow DD/MM/YYYY, but reject trailing characters. */
+         
         consumed = 0;
         if (sscanf(buffer, "%d/%d/%d%n", &d, &m, &y, &consumed) == 3 &&
             buffer[consumed] == '\0') {
@@ -338,7 +338,7 @@ bool getDateInput(const char *prompt, Date *outDate) {
     }
 }
 
-/* Masked password reader */
+ 
 void getPasswordInput(const char *prompt, char *dest, int maxLen) {
     if (!dest || maxLen <= 0) return;
     dest[0] = '\0';
@@ -347,7 +347,7 @@ void getPasswordInput(const char *prompt, char *dest, int maxLen) {
     int idx = 0;
     int ch;
     while ((ch = _getch()) != '\r' && ch != '\n' && ch != EOF) {
-        if (ch == '\b') { /* Backspace */
+        if (ch == '\b') {  
             if (idx > 0) {
                 idx--;
                 printf("\b \b");
@@ -360,7 +360,7 @@ void getPasswordInput(const char *prompt, char *dest, int maxLen) {
     dest[idx] = '\0';
     printf("\n");
 #else
-    /* Fallback for non-windows */
+     
     if (fgets(dest, maxLen, stdin)) {
         if (!strchr(dest, '\n') && !feof(stdin)) {
             int ch;
