@@ -77,22 +77,22 @@ bool calculateMemberWorkoutAnalytics(const GymSystem *sys, int memberId,
 /* Show a member's training volume and workload for a selected date range. */
 void viewTrainingVolumeReportUI(const GymSystem *sys, int memberId) {
     if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) {
-        printf("[-] Workout data is unavailable or invalid.\\n");
+        printf("[-] Workout data is unavailable or invalid.\n");
         pauseScreen();
         return;
     }
 
     clearScreen();
-    printf("==================================================\\n");
-    printf("          TRAINING VOLUME & WORKLOAD REPORT       \\n");
-    printf("==================================================\\n");
+    printf("==================================================\n");
+    printf("          TRAINING VOLUME & WORKLOAD REPORT       \n");
+    printf("==================================================\n");
 
     if (memberId <= 0) {
         memberId = getIntInput("Enter Member ID: ", 1, 999999);
     }
     const Member *member = getMemberByIdConst(sys, memberId);
     if (!member) {
-        printf("\\n[-] Member ID %d not found.\\n", memberId);
+        printf("\n[-] Member ID %d not found.\n", memberId);
         pauseScreen();
         return;
     }
@@ -100,19 +100,19 @@ void viewTrainingVolumeReportUI(const GymSystem *sys, int memberId) {
     Date startDate, endDate;
     if (!getDateInput("Start Date (YYYY-MM-DD): ", &startDate) ||
         !getDateInput("End Date (YYYY-MM-DD): ", &endDate)) {
-        printf("\\n[-] Could not read the requested date range.\\n");
+        printf("\n[-] Could not read the requested date range.\n");
         pauseScreen();
         return;
     }
     if (compareDates(startDate, endDate) > 0) {
-        printf("\\n[-] Start date must not be later than end date.\\n");
+        printf("\n[-] Start date must not be later than end date.\n");
         pauseScreen();
         return;
     }
 
     WorkoutAnalytics analytics;
     if (!calculateMemberWorkoutAnalytics(sys, memberId, startDate, endDate, &analytics)) {
-        printf("\\n[-] Could not calculate workout analytics for this date range.\\n");
+        printf("\n[-] Could not calculate workout analytics for this date range.\n");
         pauseScreen();
         return;
     }
@@ -120,23 +120,23 @@ void viewTrainingVolumeReportUI(const GymSystem *sys, int memberId) {
     char startText[16], endText[16];
     formatDate(startDate, startText);
     formatDate(endDate, endText);
-    printf("\\nMember: %s (ID: %d)\\n", member->name, member->id);
-    printf("Period: %s to %s (inclusive)\\n", startText, endText);
-    printf("--------------------------------------------------\\n");
-    printf(" Workout Sessions       : %d\\n", analytics.sessions);
-    printf(" Total Sets              : %lld\\n", analytics.totalSets);
-    printf(" Total Repetitions       : %lld\\n", analytics.totalReps);
-    printf(" Total Training Time     : %lld minutes\\n", analytics.totalMinutes);
-    printf(" Weighted Training Volume: %.2f kg-reps\\n", analytics.totalVolumeKg);
+    printf("\nMember: %s (ID: %d)\n", member->name, member->id);
+    printf("Period: %s to %s (inclusive)\n", startText, endText);
+    printf("--------------------------------------------------\n");
+    printf(" Workout Sessions       : %d\n", analytics.sessions);
+    printf(" Total Sets              : %lld\n", analytics.totalSets);
+    printf(" Total Repetitions       : %lld\n", analytics.totalReps);
+    printf(" Total Training Time     : %lld minutes\n", analytics.totalMinutes);
+    printf(" Weighted Training Volume: %.2f kg-reps\n", analytics.totalVolumeKg);
     if (analytics.sessions > 0) {
-        printf(" Average Volume/Session : %.2f kg-reps\\n",
+        printf(" Average Volume/Session : %.2f kg-reps\n",
                analytics.totalVolumeKg / analytics.sessions);
     } else {
-        printf(" No workout sessions found in this period.\\n");
+        printf(" No workout sessions found in this period.\n");
     }
-    printf("--------------------------------------------------\\n");
-    printf("Note: Volume = sets x reps x external weight (kg).\\n");
-    printf("Bodyweight-only exercise load is not included.\\n");
+    printf("--------------------------------------------------\n");
+    printf("Note: Volume = sets x reps x external weight (kg).\n");
+    printf("Bodyweight-only exercise load is not included.\n");
     pauseScreen();
 }
 
