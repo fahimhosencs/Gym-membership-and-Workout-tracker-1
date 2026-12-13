@@ -254,7 +254,7 @@ The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 | TC-15 | Workout Analytics Member Isolation | Include another member's workout in the same period | Other member's record is excluded | AUTOMATED TEST |
 | TC-16 | Training Volume Calculation | 3 sets × 10 reps × 50 kg and 4 × 8 × 60 kg | Total weighted volume = 3,420 kg-reps | AUTOMATED TEST |
 | TC-17 | Empty Workout Period | Select a valid period with no matching workouts | All metrics return zero without an error | AUTOMATED TEST |
-| TC-18 | Invalid Analytics Input | Reverse the date range or provide invalid date/member/count values | Calculation rejects invalid request | AUTOMATED TEST |
+| TC-18 | Invalid Analytics Input | Reverse the date range or provide invalid date/member/count values | Calculation rejects invalid request | AUTOMATED TEST |\n| TC-19 | Unique Workout-Day Session Count | Log multiple exercises for one member on the same date | All exercise metrics are included, but the date counts as one session | AUTOMATED TEST |\n| TC-20 | Non-Finite Workout Weight | Supply NaN or infinity as a stored weight | Invalid record is skipped and report totals remain finite | AUTOMATED TEST |
 
 
 ## 8. Workout and Reporting Verification
@@ -268,6 +268,6 @@ GitHub Actions builds the CLI on Linux, builds both CLI and Win32 GUI with MinGW
 
 The workout module exposes `calculateMemberWorkoutAnalytics`, a reusable calculation function that validates the system pointer, member ID, date values, date ordering, and workout-count bounds before reading records. The selected date interval is inclusive. Records for other members or outside the requested dates are excluded.
 
-For each valid matching workout, the calculation accumulates sessions, sets, repetitions (`sets × reps`), minutes, and external-load volume (`sets × reps × weight in kg`). Invalid workout metrics are skipped. The console UI is available from **Admin Dashboard → Workout Tracker → Training Volume & Workload Report**. Bodyweight-only resistance is not counted because it is not represented in the current data model.
+For each valid matching workout, the calculation accumulates sets, repetitions (`sets × reps`), minutes, and external-load volume (`sets × reps × weight in kg`). A session is defined as one unique workout date; multiple exercise logs on the same date contribute to totals but count as one session because the data model has no visit/session ID or time-of-day field. Metrics outside the workout logger's accepted ranges are skipped, and non-finite weights (NaN or infinity) are rejected. The console UI is available from **Admin Dashboard → Workout Tracker → Training Volume & Workload Report**. Bodyweight-only resistance is not counted because it is not represented in the current data model.
 
-`tests/test_workout_analytics.c` covers inclusive date boundaries, member isolation, empty date ranges, volume arithmetic, invalid dates, reversed ranges, invalid IDs, null pointers, and corrupt workout counts. Run it using `make test-workout`; the Linux CI workflow runs this target automatically.
+`tests/test_workout_analytics.c` covers inclusive date boundaries, multiple exercise logs on one date, unique workout-day counting, member isolation, empty date ranges, volume arithmetic, invalid dates, reversed ranges, invalid IDs, null pointers, NaN/infinite weights, and corrupt workout counts. Run it using `make test-workout`; the Linux CI workflow runs this target automatically.
