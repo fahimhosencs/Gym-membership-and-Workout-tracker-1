@@ -81,7 +81,7 @@ static bool constantTimeEqual(const unsigned char *a,
     return difference == 0;
 }
 
-/* The password file contains PBKDF2-HMAC-SHA256 records, never new plaintext. */
+ 
 bool initAdminPassword(void) {
     FILE *fp = fopen(ADMIN_PASS_FILE, "rb");
     if (!fp) return false;
@@ -100,8 +100,8 @@ bool setAdminPassword(const char *password) {
     char temporaryPath[sizeof(ADMIN_PASS_FILE) + 8];
     bool ok;
 
-    /* Setup/change flows enforce 12 characters; this also permits safe rehashing
-       of older legacy credentials during the one-time migration. */
+     
+
     if (!password || password[0] == '\0' || strlen(password) >= 64) return false;
     if (!generateSalt(salt) ||
         !derivePasswordHash(password, salt, PASSWORD_ITERATIONS, hash)) {
@@ -137,7 +137,7 @@ bool setAdminPassword(const char *password) {
     return ok;
 }
 
-/* First-run setup; called by the CLI only. */
+ 
 bool setupAdminPassword(void) {
     char password[64] = {0};
     char confirmation[64] = {0};
@@ -162,7 +162,7 @@ bool setupAdminPassword(void) {
     return ok;
 }
 
-/* Verify a PBKDF2 record; migrate a valid legacy plaintext credential on login. */
+ 
 bool verifyAdminPassword(const char *inputPassword) {
     FILE *fp;
     char stored[PASSWORD_RECORD_SIZE] = {0};
@@ -214,7 +214,7 @@ bool verifyAdminPassword(const char *inputPassword) {
         return valid;
     }
 
-    /* Legacy files were NUL-terminated plaintext. Upgrade only after a match. */
+     
     if (bytesRead >= 2 && stored[bytesRead - 1] == '\0' &&
         memchr(stored, '\0', bytesRead - 1) == NULL &&
         strcmp(inputPassword, stored) == 0) {
@@ -223,7 +223,7 @@ bool verifyAdminPassword(const char *inputPassword) {
     return false;
 }
 
-/* Change password after verifying the current credential. */
+ 
 bool changeAdminPassword(void) {
     char currentPass[64] = {0};
     char newPass[64] = {0};
@@ -259,7 +259,7 @@ cleanup:
     return ok;
 }
 
-/* Prompt login dialog with up to 3 attempts. */
+ 
 bool promptAdminLogin(void) {
     char password[64];
     int attempts = 3;
