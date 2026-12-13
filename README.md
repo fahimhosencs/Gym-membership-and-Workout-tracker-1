@@ -39,7 +39,7 @@ The Windows GUI is built using the Win32 API and the C programming language. It 
 
 ### 2. Command-Line Interface
 
-The console version provides a menu-based way to use the member management, membership, workout, and reporting features.
+The console version provides a menu-based way to use the member management, membership, workout, and reporting features. The Workout Tracker includes a date-range Training Volume & Workload Report with session, set, repetition, duration, and weighted-volume totals.
 
 ## Project Structure
 
@@ -202,3 +202,21 @@ The application includes four membership plans:
 ## Development Contributions
 
 See [CONTRIBUTIONS.md](CONTRIBUTIONS.md) for module ownership, implementation work, and verification coverage. The workout and reporting contribution includes console workout tracking, PR analytics, member reports, related GUI hardening, and persistence regression tests.
+
+
+## Workout Analytics
+
+From **Admin Dashboard → Workout Tracker → Training Volume & Workload Report**, select a member and an inclusive start/end date range. The report calculates:
+- Number of workout sessions
+- Total sets and repetitions
+- Total workout duration
+- Weighted training volume, calculated as sets × reps × external weight (kg)
+- Average weighted volume per session
+
+Bodyweight-only exercise load is not included because the application does not store bodyweight or a separate resistance value for those exercises.
+
+Run the automated analytics test with:
+
+```bash
+make test-workout
+```
