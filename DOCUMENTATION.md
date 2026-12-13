@@ -18,18 +18,19 @@
 
 ## 1. Introduction and Objectives
 
-Small to mid-sized fitness centers frequently depend on traditional manual record registers or disparate spreadsheets. This outdated approach leads to:
+Small to mid-sized fitness centers frequently depend on traditional manual record registers or disparate spreadsheets. This approach can lead to:
 - Lost or illegible customer records.
 - Missed renewal notices and uncollected membership dues.
 - Inability for fitness members to visualize progress or record personal records (PRs).
 - Data loss or accidental corruption.
 
-The **Gym Membership and Workout Tracker** is an enterprise-grade console software application built in pure **C**. It offers a structured, reliable, and high-performance system for both gym staff and athletes, featuring:
+The **Gym Membership and Workout Tracker** is a course-project application with console and Windows GUI interfaces built in pure **C**. It offers a structured, reliable, and high-performance system for both gym staff and athletes, featuring:
 1. **Menu-Driven Interactive Interface:** Intuitive role-based menus (Administrator Dashboard and Member Self-Portal).
 2. **Deterministic Expiry Calculations:** Leap-year compliant date mathematics that project accurate expiry dates across Monthly, Quarterly, Half-Yearly, and Yearly terms.
 3. **Comprehensive Workout & PR Logging:** Detailed workout sets, reps, load, and duration logging, paired with automatic Personal Best analysis.
 4. **Binary Data Persistence:** High-speed `fread` / `fwrite` serialization storing records reliably across application restarts.
-5. **Text-Based Reporting:** Printable and shareable summary dossiers exported directly to plain text.
+5. **Payment Ledger and Reporting:** Individual payment transactions are stored separately and used for revenue totals.
+6. **Text-Based Reporting:** Printable summary dossiers can be exported to plain text.
 
 ---
 
@@ -55,9 +56,9 @@ The application follows the **Separation of Concerns (SoC)** principle, isolatin
                     |                                   |
 +-------------------+-----------------------------------+-----------------------+
 |                       SHARED PERSISTENCE & UTILITIES                          |
-|  - fileio.c: Binary Serialization (members.dat, workouts.dat, backups)        |
+|  - fileio.c: Binary Serialization (members.dat, workouts.dat, payments.dat, backups)        |
 |  - utils.c : Leap-year calculation, date arithmetic, safe input sanitizers   |
-|  - auth.c  : Admin password verification & masked password input              |
+|  - auth.c  : PBKDF2-HMAC-SHA256 admin password verification and password input              |
 +-------------------------------------------------------------------------------+
 ```
 
@@ -65,7 +66,7 @@ The application follows the **Separation of Concerns (SoC)** principle, isolatin
 
 ## 3. Data Structures and Entity Schemas (`include/common.h`)
 
-All core records utilize fixed-size binary structures for predictable storage footprints and zero-allocation serialization.
+Core records use fixed-size binary structures for predictable storage footprints. The payment ledger is a separate collection in the system context.
 
 ### 3.1 Date Structure
 ```c
@@ -118,7 +119,11 @@ typedef struct {
 } WorkoutLog;
 ```
 
-### 3.5 Global System Context
+### 3.5 Payment Transaction Entity
+
+Payment transactions are stored separately in payments.dat so each renewal and manual payment can be retained without changing the legacy Member record layout. Each record stores a payment ID, member ID, amount, date, plan, and note.
+
+### 3.6 Global System Context
 ```c
 typedef struct {
     Member members[500];         /* Member collection (capacity: 500) */
@@ -127,6 +132,9 @@ typedef struct {
     int workoutCount;            /* Current workout log count */
     int nextMemberId;            /* Auto-increment counter for members */
     int nextWorkoutId;           /* Auto-increment counter for workouts */
+    PaymentRecord payments[MAX_PAYMENTS]; /* Payment transaction ledger */
+    int paymentCount;
+    int nextPaymentId;
 } GymSystem;
 ```
 
@@ -161,7 +169,9 @@ typedef struct {
 - **Functions:**
   - `logWorkoutUI`: Records session details (exercise, sets, reps, weight, duration, date).
   - `viewWorkoutHistoryUI`: History inspection with filters by workout date or exercise name.
-  - `viewPersonalBestsUI`: Dynamically aggregates distinct exercises performed by an athlete, identifying maximum weight lifted and highest reps.
+  - `viewPersonalBestsUI`: Aggregates distinct exercises and identifies the maximum weight for each exercise; reps are used as a tie-breaker. The console and GUI implementations use bounded exercise-name copies.
+  - Workout-history, personal-best, and delete flows validate the system pointer and workout-count range before accessing the array.
+  - Workout creation and deletion restore in-memory state if persistence fails.
   - `viewOverallStatisticsUI`: High-level business intelligence dashboard displaying member distribution, total revenue, and workout counts.
   - `exportGymSummaryReportToFile`: Formats and outputs the complete gym registry and financial breakdown into `gym_summary_report.txt`.
   - `exportMemberReportToFile`: Generates an individual athlete dossier into `member_report_<id>.txt`.
@@ -198,15 +208,12 @@ $$\text{DayNumber} = 365 y' + \lfloor y' / 4 \rfloor - \lfloor y' / 100 \rfloor 
 
 ## 6. Persistence & File Safety
 
-1. **Atomic Header-First Storage:**
-   Binary files (`data/members.dat`, `data/workouts.dat`) store count metadata prior to the payload array:
-   ```c
-   fwrite(&sys->memberCount, sizeof(int), 1, fp);
-   fwrite(&sys->nextMemberId, sizeof(int), 1, fp);
-   fwrite(sys->members, sizeof(Member), sys->memberCount, fp);
-   ```
-2. **Automated Backup Engine (`createDataBackup`):**
-   Copies current binary databases to `data/members_backup.dat` and `data/workouts_backup.dat`, allowing immediate restoration if file corruption occurs.
+1. **Validated Atomic Storage:**
+   Member, workout, and payment files use a versioned header containing a magic signature, format version, record size, record count, and next ID. Loaders also recognize the previous two-integer legacy header, so existing files remain readable. On the next successful save, legacy files are rewritten in the current versioned format. Updates are written to temporary files and replace the prior file only after a successful write and flush. Loaders reject unsupported versions, record-size mismatches, invalid counts, invalid records, duplicate IDs, incomplete records, and trailing data.
+2. **Member/payment transaction recovery:**
+   Registration, renewal, and manual-payment operations create pre-transaction snapshots of the member and payment files and write a recovery journal before replacing either file. If the process stops during the pair update, startup restores both snapshots before loading records. This protects these paired operations from process interruption; it is not a guarantee against every hardware or power-loss failure, and the independent workout file is not part of this transaction.
+3. **Automated Backup Engine (`createDataBackup`):**
+   Copies member, workout, and payment ledgers to their matching backup files using temporary files before replacement.
 3. **Input Sanitization:**
    Replaces unsafe `scanf("%s")` constructs with `fgets()` combined with length validation, whitespace trimming, and numeric validation (`strtol` / `strtod`).
 
@@ -214,33 +221,55 @@ $$\text{DayNumber} = 365 y' + \lfloor y' / 4 \rfloor - \lfloor y' / 100 \rfloor 
 
 ## 7. Compilation & Verification Instructions
 
-### Direct Command Line
-```cmd
-gcc -Wall -Wextra -std=c99 -Iinclude src\*.c -o bin\gym_tracker.exe
-bin\gym_tracker.exe
-```
+### Windows
+Install MinGW-w64 GCC, then run `build.bat` from the project root. It builds the console and Win32 GUI applications and links the Windows BCrypt library.
 
-### Automated Script (Windows)
-Run `build.bat` from project root.
-
-### Using Make
+### POSIX CLI (Linux/macOS)
+Install GCC, Make, and the OpenSSL development package, then run:
 ```bash
-make
-make run
+make clean all
+make run-cli
 ```
+The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 
 ---
 
-## 8. Test Plan & Quality Assurance Matrix
+## 8. Test Plan (expected outcomes; not yet executed)
 
 | Test ID | Test Description | Input Data | Expected Output | Status |
 |---|---|---|---|---|
-| TC-01 | Admin Authentication | `admin123` | Access granted to Admin Dashboard | PASS |
-| TC-02 | Admin Auth Failure | `wrongpass` | Access denied, attempt count decrements | PASS |
-| TC-03 | Member Registration | John Doe, 25, Male, Plan: Yearly | Member ID 1001 created, expiry set to +12 months | PASS |
-| TC-04 | Leap Year Handling | Join: 2024-02-28, Plan: 1 Month | Expiry: 2024-03-28 | PASS |
-| TC-05 | Expiry Status Alert | Expiry in 4 days | Marked as "Expiring Soon" | PASS |
-| TC-06 | Workout Logging | Member 1001, Bench Press, 4x10, 80kg | Workout record saved under ID 5001 | PASS |
-| TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | PASS |
-| TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | PASS |
-| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | PASS |
+| TC-01 | First-run admin setup | Create and confirm a password of at least 12 characters | PBKDF2 hash saved; login accepts the password | NOT RUN |
+| TC-02 | Admin Auth Failure | `wrongpass` | Access denied, attempt count decrements | NOT RUN |
+| TC-03 | Member Registration | John Doe, 25, Male, Plan: Yearly | Member ID 1001 created, expiry set to +12 months | NOT RUN |
+| TC-04 | Leap Year Handling | Join: 2024-02-28, Plan: 1 Month | Expiry: 2024-03-28 | NOT RUN |
+| TC-05 | Expiry Status Alert | Expiry in 4 days | Marked as "Expiring Soon" | NOT RUN |
+| TC-06 | Workout Logging | Member 1001, Bench Press, 4x10, 80kg | Workout record saved under ID 5001 | NOT RUN |
+| TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | NOT RUN |
+| TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | NOT RUN |
+| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | NOT RUN |
+| TC-10 | Payment Ledger | Register a member, renew, and record a manual payment | Each transaction is retained and the report total equals their sum | NOT RUN |
+| TC-11 | Corrupt Database Guard | Truncate a data file | Startup stops without overwriting the existing files | NOT RUN |
+| TC-12 | Legacy Format Migration | Open a valid database using the previous header format, then save | Existing records load; next save writes the versioned header | NOT RUN |
+| TC-13 | Interrupted Member/Payment Transaction | Simulate interruption after one file replacement while a valid transaction journal and snapshots exist | Startup restores both pre-transaction files before loading | NOT RUN |
+| TC-14 | Workout Analytics Date Boundaries | Select a one-day range containing one workout | Only records on the selected date are counted | AUTOMATED TEST |
+| TC-15 | Workout Analytics Member Isolation | Include another member's workout in the same period | Other member's record is excluded | AUTOMATED TEST |
+| TC-16 | Training Volume Calculation | 3 sets × 10 reps × 50 kg and 4 × 8 × 60 kg | Total weighted volume = 3,420 kg-reps | AUTOMATED TEST |
+| TC-17 | Empty Workout Period | Select a valid period with no matching workouts | All metrics return zero without an error | AUTOMATED TEST |
+| TC-18 | Invalid Analytics Input | Reverse the date range or provide invalid date/member/count values | Calculation rejects invalid request | AUTOMATED TEST |
+| TC-19 | Unique Workout-Day Session Count | Log multiple exercises for one member on the same date | All exercise metrics are included, but the date counts as one session | AUTOMATED TEST |\n| TC-20 | Non-Finite Workout Weight | Supply NaN or infinity as a stored weight | Invalid record is skipped and report totals remain finite | AUTOMATED TEST |
+
+
+## 8. Workout and Reporting Verification
+
+The regression test in `tests/test_persistence.c` exercises the persistence layer used by the workout and reporting modules. It verifies member/workout/payment save-load round trips, creation of a complete backup, restoration of a known snapshot, and rejection of a corrupted workout database. The test runs in an isolated temporary directory and does not touch a developer's real gym data.
+
+GitHub Actions builds the CLI on Linux, builds both CLI and Win32 GUI with MinGW on Windows, and runs the persistence regression test. A passing CI run is required before treating the changes as verified. Manual Windows GUI interaction remains a separate check.
+
+
+## 9. Date-Range Training Volume Analytics
+
+The workout module exposes `calculateMemberWorkoutAnalytics`, a reusable calculation function that validates the system pointer, member ID, date values, date ordering, and workout-count bounds before reading records. The selected date interval is inclusive. Records for other members or outside the requested dates are excluded.
+
+For each valid matching workout, the calculation accumulates sets, repetitions (`sets × reps`), minutes, and external-load volume (`sets × reps × weight in kg`). A session is defined as one unique workout date; multiple exercise logs on the same date contribute to totals but count as one session because the data model has no visit/session ID or time-of-day field. Metrics outside the workout logger's accepted ranges are skipped, and non-finite weights (NaN or infinity) are rejected. The console UI is available from **Admin Dashboard → Workout Tracker → Training Volume & Workload Report**. Bodyweight-only resistance is not counted because it is not represented in the current data model.
+
+`tests/test_workout_analytics.c` covers inclusive date boundaries, multiple exercise logs on one date, unique workout-day counting, member isolation, empty date ranges, volume arithmetic, invalid dates, reversed ranges, invalid IDs, null pointers, NaN/infinite weights, and corrupt workout counts. Run it using `make test-workout`; the Linux CI workflow runs this target automatically.

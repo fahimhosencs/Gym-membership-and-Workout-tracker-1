@@ -1,10 +1,14 @@
 #define _WIN32_WINNT 0x0501
 #define _WIN32_IE 0x0500
 #include <windows.h>
+#include <limits.h>
 #include <commctrl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
+#include <math.h>
+#include <ctype.h>
 
 #include "common.h"
 #include "fileio.h"
@@ -15,7 +19,17 @@
 #include "auth.h"
 #include "utils.h"
 
+static bool guiExerciseNamesEqual(const char *left, const char *right) {
+    if (!left || !right) return false;
+    while (*left && *right) {
+        if (tolower((unsigned char)*left) != tolower((unsigned char)*right)) return false;
+        ++left;
+        ++right;
+    }
+    return *left == '\0' && *right == '\0';
+}
 
+/* Control IDs */
 #define ID_TAB_CONTROL          1001
 #define ID_BTN_ADD_MEMBER       1002
 #define ID_BTN_DELETE_MEMBER    1003
@@ -45,27 +59,28 @@
 #define ID_BTN_EXPORT_MEMBER    1031
 #define ID_BTN_CREATE_BACKUP    1032
 #define ID_EDIT_REPORTS_VIEW    1033
+#define ID_BTN_RESTORE_BACKUP   1034
 
-
+/* Global State */
 static GymSystem g_sys;
 static HINSTANCE g_hInstance;
 static HWND g_hMainWnd;
 static HWND g_hTab;
 static HFONT g_hFont;
 static int g_currentTab = 0;
-static int g_memberFilterStatus = -1;
+static int g_memberFilterStatus = -1; /* -1: All, 0: Active, 1: Expiring Soon, 2: Expired */
 static char g_searchKeyword[64] = {0};
 
-
-
+/* Child Window Handles per Tab */
+/* Tab 0: Members */
 static HWND g_hLblSearch, g_hEditSearch, g_hBtnSearch, g_hBtnResetSearch;
 static HWND g_hBtnAddMember, g_hBtnDeleteMember, g_hListMembers;
 
-
+/* Tab 1: Plans & Renewals */
 static HWND g_hBtnFilterAll, g_hBtnFilterActive, g_hBtnFilterExpiring, g_hBtnFilterExpired;
 static HWND g_hLblRenewMember, g_hComboRenewMember, g_hLblNewPlan, g_hComboPlans, g_hBtnRenew;
 
-
+/* Tab 2: Workout Tracker */
 static HWND g_hLblWoMember, g_hComboWoMember;
 static HWND g_hLblExercise, g_hEditExercise;
 static HWND g_hLblSets, g_hEditSets;
@@ -74,40 +89,54 @@ static HWND g_hLblWeight, g_hEditWeight;
 static HWND g_hLblDuration, g_hEditDuration;
 static HWND g_hBtnLogWorkout, g_hBtnViewPRs, g_hListWorkouts;
 
-
+/* Tab 3: Reports & Analytics */
 static HWND g_hEditReports, g_hBtnExportSummary, g_hBtnExportMember;
 
+/* Tab 4: About & Team */
+static HWND g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup, g_hBtnRestoreBackup;
 
-static HWND g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup;
+/* Parse GUI numeric fields strictly; reject blanks, junk, overflow and NaN/Inf. */
+static bool parseIntField(const char *text, int minValue, int maxValue, int *out) {
+    char *end = NULL;
+    long value;
+    if (!text || !out || text[0] == '\0') return false;
+    errno = 0;
+    value = strtol(text, &end, 10);
+    if (end == text || *end != '\0' || errno == ERANGE ||
+        value < minValue || value > maxValue) return false;
+    *out = (int)value;
+    return true;
+}
 
+static bool parseDoubleField(const char *text, double minValue, double maxValue, double *out) {
+    char *end = NULL;
+    double value;
+    if (!text || !out || text[0] == '\0') return false;
+    errno = 0;
+    value = strtod(text, &end);
+    if (end == text || *end != '\0' || errno == ERANGE || !isfinite(value) ||
+        value < minValue || value > maxValue) return false;
+    *out = value;
+    return true;
+}
 
+/* Forward Declarations */
 static void populateMembersList(void);
 static void populateWorkoutsList(int filterMemberId);
 static void refreshMemberCombos(void);
 static void updateReportsText(void);
 static void switchTab(int tabIndex);
 
-
-static int stringsEqualCaseInsensitive(const char *a, const char *b) {
-    if (!a || !b) return 0;
-    while (*a && *b) {
-        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
-        a++;
-        b++;
-    }
-    return *a == '\0' && *b == '\0';
-}
-
-
+/* Set control font helper */
 static void setControlFont(HWND hWnd) {
     if (g_hFont && hWnd) {
         SendMessage(hWnd, WM_SETFONT, (WPARAM)g_hFont, TRUE);
     }
 }
 
-
-
-
+/* ========================================================================= */
+/* DIALOG: ADD NEW MEMBER                                                    */
+/* ========================================================================= */
 typedef struct {
     HWND hEditName, hEditAge, hComboGender, hEditPhone, hEditAddress, hComboPlan;
 } AddMemberDialogControls;
@@ -137,21 +166,33 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
                     return TRUE;
                 }
 
-                int age = atoi(ageStr);
-                if (age < 12 || age > 100) {
-                    MessageBox(hDlg, "Age must be between 12 and 100.", "Validation Error", MB_OK | MB_ICONWARNING);
+                char *ageEnd = NULL;
+                long parsedAge = strtol(ageStr, &ageEnd, 10);
+                if (ageStr[0] == '\0' || ageEnd == ageStr || *ageEnd != '\0' ||
+                    parsedAge < 12 || parsedAge > 100) {
+                    MessageBox(hDlg, "Age must be a whole number between 12 and 100.", "Validation Error", MB_OK | MB_ICONWARNING);
                     return TRUE;
                 }
+                int age = (int)parsedAge;
 
                 int gIdx = (int)SendMessage(g_dlgAdd.hComboGender, CB_GETCURSEL, 0, 0);
+                if (gIdx < 0 || gIdx > 2) {
+                    MessageBox(hDlg, "Please select a valid gender option.", "Validation Error", MB_OK | MB_ICONWARNING);
+                    return TRUE;
+                }
                 if (gIdx == 1) strcpy(gender, "Female");
                 else if (gIdx == 2) strcpy(gender, "Other");
                 else strcpy(gender, "Male");
 
                 int pIdx = (int)SendMessage(g_dlgAdd.hComboPlan, CB_GETCURSEL, 0, 0);
+                if (pIdx < 0 || pIdx > 3) {
+                    MessageBox(hDlg, "Please select a valid membership plan.", "Validation Error", MB_OK | MB_ICONWARNING);
+                    return TRUE;
+                }
                 PlanType plan = (PlanType)(pIdx + 1);
 
-                if (g_sys.memberCount >= MAX_MEMBERS) {
+                if (g_sys.memberCount >= MAX_MEMBERS || g_sys.nextMemberId <= 0 ||
+                    g_sys.nextMemberId == INT_MAX) {
                     MessageBox(hDlg, "Database is full. Cannot add more members.", "Error", MB_OK | MB_ICONERROR);
                     EndDialog(hDlg, IDCANCEL);
                     return TRUE;
@@ -159,7 +200,7 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
 
                 Member m;
                 memset(&m, 0, sizeof(Member));
-                m.id = g_sys.nextMemberId++;
+                m.id = g_sys.nextMemberId;
                 strncpy(m.name, name, sizeof(m.name) - 1);
                 m.age = age;
                 strncpy(m.gender, gender, sizeof(m.gender) - 1);
@@ -172,11 +213,24 @@ static LRESULT CALLBACK AddMemberDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPA
                 m.lastPaymentDate = m.joinDate;
                 m.isActive = 1;
 
+                int previousCount = g_sys.memberCount;
+                int previousNextId = g_sys.nextMemberId;
                 g_sys.members[g_sys.memberCount++] = m;
-                saveMembers(&g_sys);
+                g_sys.nextMemberId++;
+                /* The payment helper journals both member and payment files.
+                   Avoid a separate member save so a crash cannot persist a member
+                   without the matching initial payment transaction. */
+                if (!addPaymentRecord(&g_sys, m.id, m.lastPaymentAmount,
+                                      m.lastPaymentDate, m.plan, "Initial membership payment")) {
+                    g_sys.memberCount = previousCount;
+                    g_sys.nextMemberId = previousNextId;
+                    MessageBox(hDlg, "The member and initial payment could not be saved. Registration was cancelled.", "Save Error", MB_OK | MB_ICONERROR);
+                    return TRUE;
+                }
 
                 char successMsg[128];
-                sprintf(successMsg, "Member registered successfully!\nGenerated Member ID: %d", m.id);
+                snprintf(successMsg, sizeof(successMsg),
+                         "Member registered successfully!\nGenerated Member ID: %d", m.id);
                 MessageBox(hDlg, successMsg, "Registration Complete", MB_OK | MB_ICONINFORMATION);
 
                 EndDialog(hDlg, IDOK);
@@ -200,7 +254,7 @@ static void showAddMemberDialog(HWND hParent) {
         hParent, NULL, g_hInstance, NULL
     );
 
-
+    /* Labels and Edit fields */
     HWND hLbl1 = CreateWindow("Static", "Full Name:", WS_VISIBLE | WS_CHILD, 25, 20, 100, 20, hDlg, NULL, g_hInstance, NULL);
     g_dlgAdd.hEditName = CreateWindowEx(WS_EX_CLIENTEDGE, "Edit", "", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 130, 18, 230, 24, hDlg, NULL, g_hInstance, NULL);
 
@@ -263,15 +317,15 @@ static void showAddMemberDialog(HWND hParent) {
     updateReportsText();
 }
 
-
-
-
+/* ========================================================================= */
+/* DIALOG: VIEW PERSONAL BESTS (PRs)                                         */
+/* ========================================================================= */
 static void showPersonalBestsDialog(HWND hParent, int memberId) {
     const Member *m = getMemberByIdConst(&g_sys, memberId);
     if (!m) return;
 
     char title[128];
-    sprintf(title, "Personal Bests (PRs) - %s (ID %d)", m->name, m->id);
+    snprintf(title, sizeof(title), "Personal Bests (PRs) - %.70s (ID %d)", m->name, m->id);
 
     HWND hDlg = CreateWindowEx(
         WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
@@ -310,11 +364,11 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
     lvc.cx = 90;
     ListView_InsertColumn(hList, 3, &lvc);
 
-
-    char uniqueExercises[100][MAX_EXERCISE_LEN];
-    double maxWeights[100];
-    int maxReps[100];
-    Date bestDates[100];
+    /* Collect distinct PRs */
+    char uniqueExercises[MAX_WORKOUTS][MAX_EXERCISE_LEN];
+    double maxWeights[MAX_WORKOUTS];
+    int maxReps[MAX_WORKOUTS];
+    Date bestDates[MAX_WORKOUTS];
     int distinctCount = 0;
 
     for (int i = 0; i < g_sys.workoutCount; i++) {
@@ -323,22 +377,24 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
 
         int foundIdx = -1;
         for (int k = 0; k < distinctCount; k++) {
-            if (stringsEqualCaseInsensitive(uniqueExercises[k], w->exerciseName)) {
+            if (guiExerciseNamesEqual(uniqueExercises[k], w->exerciseName)) {
                 foundIdx = k;
                 break;
             }
         }
 
         if (foundIdx == -1) {
-            if (distinctCount < 100) {
-                strcpy(uniqueExercises[distinctCount], w->exerciseName);
+            if (distinctCount < MAX_WORKOUTS) {
+                strncpy(uniqueExercises[distinctCount], w->exerciseName,
+                        sizeof(uniqueExercises[distinctCount]) - 1);
+                uniqueExercises[distinctCount][sizeof(uniqueExercises[distinctCount]) - 1] = '\0';
                 maxWeights[distinctCount] = w->weight;
                 maxReps[distinctCount] = w->reps;
                 bestDates[distinctCount] = w->date;
                 distinctCount++;
             }
         } else {
-            if (w->weight > maxWeights[foundIdx] ||
+            if (w->weight > maxWeights[foundIdx] || 
                (w->weight == maxWeights[foundIdx] && w->reps > maxReps[foundIdx])) {
                 maxWeights[foundIdx] = w->weight;
                 maxReps[foundIdx] = w->reps;
@@ -389,9 +445,9 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
     SetActiveWindow(hParent);
 }
 
-
-
-
+/* ========================================================================= */
+/* POPULATE LISTVIEWS & DATA REFRESH                                         */
+/* ========================================================================= */
 static void populateMembersList(void) {
     if (!g_hListMembers) return;
     ListView_DeleteAllItems(g_hListMembers);
@@ -401,13 +457,13 @@ static void populateMembersList(void) {
         const Member *m = &g_sys.members[i];
         if (!m->isActive) continue;
 
-
+        /* Filter status check */
         MembershipStatus st = getMembershipStatus(m->expiryDate);
         if (g_memberFilterStatus == 0 && st != STATUS_ACTIVE) continue;
         if (g_memberFilterStatus == 1 && st != STATUS_EXPIRING_SOON) continue;
         if (g_memberFilterStatus == 2 && st != STATUS_EXPIRED) continue;
 
-
+        /* Keyword check */
         if (strlen(g_searchKeyword) > 0) {
             char idStr[16];
             sprintf(idStr, "%d", m->id);
@@ -461,7 +517,7 @@ static void populateWorkoutsList(int filterMemberId) {
 
         char idStr[16], memStr[64], dateStr[16], setsStr[16], repsStr[16], wtStr[32], durStr[32];
         sprintf(idStr, "%d", w->workoutId);
-        sprintf(memStr, "%s (#%d)", mName, w->memberId);
+        snprintf(memStr, sizeof(memStr), "%.45s (#%d)", mName, w->memberId);
         formatDate(w->date, dateStr);
         sprintf(setsStr, "%d", w->sets);
         sprintf(repsStr, "%d", w->reps);
@@ -494,7 +550,8 @@ static void refreshMemberCombos(void) {
         for (int i = 0; i < g_sys.memberCount; i++) {
             if (g_sys.members[i].isActive) {
                 char buf[128];
-                sprintf(buf, "%s (ID: %d)", g_sys.members[i].name, g_sys.members[i].id);
+                snprintf(buf, sizeof(buf), "%.100s (ID: %d)",
+                         g_sys.members[i].name, g_sys.members[i].id);
                 int idx = (int)SendMessage(g_hComboRenewMember, CB_ADDSTRING, 0, (LPARAM)buf);
                 SendMessage(g_hComboRenewMember, CB_SETITEMDATA, idx, (LPARAM)g_sys.members[i].id);
             }
@@ -507,7 +564,8 @@ static void refreshMemberCombos(void) {
         for (int i = 0; i < g_sys.memberCount; i++) {
             if (g_sys.members[i].isActive) {
                 char buf[128];
-                sprintf(buf, "%s (ID: %d)", g_sys.members[i].name, g_sys.members[i].id);
+                snprintf(buf, sizeof(buf), "%.100s (ID: %d)",
+                         g_sys.members[i].name, g_sys.members[i].id);
                 int idx = (int)SendMessage(g_hComboWoMember, CB_ADDSTRING, 0, (LPARAM)buf);
                 SendMessage(g_hComboWoMember, CB_SETITEMDATA, idx, (LPARAM)g_sys.members[i].id);
             }
@@ -526,7 +584,6 @@ static void updateReportsText(void) {
     for (int i = 0; i < g_sys.memberCount; i++) {
         if (!g_sys.members[i].isActive) continue;
         totalMembers++;
-        totalRevenue += g_sys.members[i].lastPaymentAmount;
 
         MembershipStatus st = getMembershipStatus(g_sys.members[i].expiryDate);
         if (st == STATUS_ACTIVE) activeMembers++;
@@ -538,8 +595,12 @@ static void updateReportsText(void) {
         }
     }
 
+    for (int i = 0; i < g_sys.paymentCount; ++i) {
+        totalRevenue += g_sys.payments[i].amount;
+    }
+
     char buffer[2048];
-    sprintf(buffer,
+    snprintf(buffer, sizeof(buffer),
         "======================================================================\r\n"
         "             COUNCIL OF KANGS - GYM MANAGEMENT ANALYTICS              \r\n"
         "======================================================================\r\n\r\n"
@@ -557,7 +618,7 @@ static void updateReportsText(void) {
         "  - Yearly Plans ($270/12mo)         : %d members\r\n\r\n"
         "3. FINANCIAL & FITNESS TOTALS\r\n"
         "----------------------------------------------------------------------\r\n"
-        "  - Total Revenue Collected to Date  : $%.2f\r\n"
+        "  - Total Recorded Payments (ledger)  : $%.2f\r\n"
         "  - Total Workout Sessions Logged    : %d sessions\r\n\r\n"
         "Use the buttons below to export comprehensive text dossiers!\r\n",
         totalMembers, activeMembers, expiringSoon, expired,
@@ -568,9 +629,9 @@ static void updateReportsText(void) {
     SetWindowText(g_hEditReports, buffer);
 }
 
-
-
-
+/* ========================================================================= */
+/* TAB SWITCHING                                                             */
+/* ========================================================================= */
 static void showControls(HWND *ctrls, size_t count, BOOL bShow) {
     int cmd = bShow ? SW_SHOW : SW_HIDE;
     for (size_t i = 0; i < count; i++) {
@@ -588,7 +649,7 @@ static void switchTab(int tabIndex) {
                     g_hLblReps, g_hEditReps, g_hLblWeight, g_hEditWeight, g_hLblDuration, g_hEditDuration,
                     g_hBtnLogWorkout, g_hBtnViewPRs, g_hListWorkouts };
     HWND tab3[] = { g_hEditReports, g_hBtnExportSummary, g_hBtnExportMember };
-    HWND tab4[] = { g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup };
+    HWND tab4[] = { g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup, g_hBtnRestoreBackup };
 
     showControls(tab0, sizeof(tab0)/sizeof(tab0[0]), tabIndex == 0);
     showControls(tab1, sizeof(tab1)/sizeof(tab1[0]), tabIndex == 1);
@@ -608,20 +669,20 @@ static void switchTab(int tabIndex) {
     }
 }
 
-
-
-
+/* ========================================================================= */
+/* MAIN WINDOW PROCEDURE                                                     */
+/* ========================================================================= */
 static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_CREATE: {
             InitCommonControls();
 
-
+            /* Modern Segoe UI Font */
             g_hFont = CreateFont(17, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                  DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                  CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_SWISS, "Segoe UI");
 
-
+            /* Create Main Tab Control */
             g_hTab = CreateWindow(
                 WC_TABCONTROL, "",
                 WS_CHILD | WS_CLIPSIBLINGS | WS_VISIBLE,
@@ -645,9 +706,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             tie.pszText = "  About & Security  ";
             TabCtrl_InsertItem(g_hTab, 4, &tie);
 
-
-
-
+            /* ------------------------------------------------------------- */
+            /* TAB 0 & 1: MEMBERS LIST VIEW                                  */
+            /* ------------------------------------------------------------- */
             g_hListMembers = CreateWindowEx(
                 WS_EX_CLIENTEDGE, WC_LISTVIEW, "",
                 WS_CHILD | LVS_REPORT | LVS_SINGLESEL | WS_VISIBLE,
@@ -668,7 +729,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 ListView_InsertColumn(g_hListMembers, i, &lvc);
             }
 
-
+            /* Tab 0 Header Controls */
             g_hLblSearch = CreateWindow("Static", "Search:", WS_CHILD | WS_VISIBLE, 25, 53, 55, 20, hWnd, NULL, g_hInstance, NULL);
             g_hEditSearch = CreateWindowEx(WS_EX_CLIENTEDGE, "Edit", "", WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, 80, 50, 200, 26, hWnd, (HMENU)ID_EDIT_SEARCH, g_hInstance, NULL);
             g_hBtnSearch = CreateWindow("Button", "Find", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 285, 49, 70, 28, hWnd, (HMENU)ID_BTN_SEARCH_MEMBER, g_hInstance, NULL);
@@ -676,7 +737,7 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             g_hBtnAddMember = CreateWindow("Button", "+ Add New Member", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON, 675, 49, 140, 28, hWnd, (HMENU)ID_BTN_ADD_MEMBER, g_hInstance, NULL);
             g_hBtnDeleteMember = CreateWindow("Button", "Delete Selected", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 825, 49, 130, 28, hWnd, (HMENU)ID_BTN_DELETE_MEMBER, g_hInstance, NULL);
 
-
+            /* Tab 1 Header Controls (Plans & Renewals) */
             g_hBtnFilterAll = CreateWindow("Button", "Show All", WS_CHILD | BS_PUSHBUTTON, 25, 50, 80, 28, hWnd, (HMENU)ID_BTN_FILTER_ALL, g_hInstance, NULL);
             g_hBtnFilterActive = CreateWindow("Button", "Active Only", WS_CHILD | BS_PUSHBUTTON, 110, 50, 95, 28, hWnd, (HMENU)ID_BTN_FILTER_ACTIVE, g_hInstance, NULL);
             g_hBtnFilterExpiring = CreateWindow("Button", "Expiring Soon", WS_CHILD | BS_PUSHBUTTON, 210, 50, 105, 28, hWnd, (HMENU)ID_BTN_FILTER_EXPIRING, g_hInstance, NULL);
@@ -694,9 +755,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
             g_hBtnRenew = CreateWindow("Button", "Renew / Pay", WS_CHILD | BS_DEFPUSHBUTTON, 860, 49, 95, 28, hWnd, (HMENU)ID_BTN_RENEW_PLAN, g_hInstance, NULL);
 
-
-
-
+            /* ------------------------------------------------------------- */
+            /* TAB 2: WORKOUT TRACKER                                        */
+            /* ------------------------------------------------------------- */
             g_hLblWoMember = CreateWindow("Static", "Member:", WS_CHILD, 25, 53, 60, 20, hWnd, NULL, g_hInstance, NULL);
             g_hComboWoMember = CreateWindow("ComboBox", "", WS_CHILD | CBS_DROPDOWNLIST, 90, 50, 170, 150, hWnd, (HMENU)ID_COMBO_WO_MEMBER, g_hInstance, NULL);
 
@@ -739,9 +800,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
             g_hBtnViewPRs = CreateWindow("Button", "View Personal Bests (PRs) for Selected Member", WS_CHILD | BS_PUSHBUTTON, 25, 545, 340, 32, hWnd, (HMENU)ID_BTN_VIEW_PRS, g_hInstance, NULL);
 
-
-
-
+            /* ------------------------------------------------------------- */
+            /* TAB 3: REPORTS & ANALYTICS                                    */
+            /* ------------------------------------------------------------- */
             g_hEditReports = CreateWindowEx(
                 WS_EX_CLIENTEDGE, "Edit", "",
                 WS_CHILD | ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_HSCROLL,
@@ -753,9 +814,9 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             g_hBtnExportSummary = CreateWindow("Button", "Export Summary Report to File (gym_summary_report.txt)", WS_CHILD | BS_DEFPUSHBUTTON, 25, 550, 420, 34, hWnd, (HMENU)ID_BTN_EXPORT_SUMMARY, g_hInstance, NULL);
             g_hBtnExportMember = CreateWindow("Button", "Export Member Dossier (member_report_<id>.txt)", WS_CHILD | BS_PUSHBUTTON, 460, 550, 360, 34, hWnd, (HMENU)ID_BTN_EXPORT_MEMBER, g_hInstance, NULL);
 
-
-
-
+            /* ------------------------------------------------------------- */
+            /* TAB 4: ABOUT & TEAM                                           */
+            /* ------------------------------------------------------------- */
             g_hLblAboutHeader = CreateWindow(
                 "Static",
                 "Project Title: Gym Membership and Workout Tracker in C\r\n"
@@ -777,14 +838,15 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 "3. Mustakim Billah Mezba (Student ID: 41250202824)\r\n"
                 "   -> Workout Tracking, Personal Best (PR) Engine & Reporting\r\n"
                 "------------------------------------------------------------------------\r\n"
-                "Data Files: members.dat, workouts.dat, admin_pass.dat",
+                "Data Files: members.dat, workouts.dat, payments.dat, admin_pass.dat",
                 WS_CHILD, 35, 160, 700, 220,
                 hWnd, NULL, g_hInstance, NULL
             );
 
-            g_hBtnBackup = CreateWindow("Button", "Create Database Backup Now (members_backup.dat)", WS_CHILD | BS_DEFPUSHBUTTON, 35, 410, 400, 36, hWnd, (HMENU)ID_BTN_CREATE_BACKUP, g_hInstance, NULL);
+            g_hBtnBackup = CreateWindow("Button", "Create Atomic Database Backup", WS_CHILD | BS_DEFPUSHBUTTON, 35, 410, 400, 36, hWnd, (HMENU)ID_BTN_CREATE_BACKUP, g_hInstance, NULL);
+            g_hBtnRestoreBackup = CreateWindow("Button", "Restore Database Backup", WS_CHILD, 35, 455, 400, 36, hWnd, (HMENU)ID_BTN_RESTORE_BACKUP, g_hInstance, NULL);
 
-
+            /* Apply Segoe UI Font to all relevant handles */
             HWND allControls[] = {
                 g_hLblSearch, g_hEditSearch, g_hBtnSearch, g_hBtnResetSearch, g_hBtnAddMember, g_hBtnDeleteMember,
                 g_hBtnFilterAll, g_hBtnFilterActive, g_hBtnFilterExpiring, g_hBtnFilterExpired,
@@ -792,13 +854,13 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 g_hLblWoMember, g_hComboWoMember, g_hLblExercise, g_hEditExercise, g_hLblSets, g_hEditSets,
                 g_hLblReps, g_hEditReps, g_hLblWeight, g_hEditWeight, g_hLblDuration, g_hEditDuration,
                 g_hBtnLogWorkout, g_hBtnViewPRs, g_hBtnExportSummary, g_hBtnExportMember,
-                g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup
+                g_hLblAboutHeader, g_hLblAboutTeam, g_hBtnBackup, g_hBtnRestoreBackup
             };
             for (size_t i = 0; i < sizeof(allControls)/sizeof(allControls[0]); i++) {
                 setControlFont(allControls[i]);
             }
 
-
+            /* Initialize with Tab 0 */
             refreshMemberCombos();
             switchTab(0);
             break;
@@ -848,8 +910,14 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                     char confirmMsg[128];
                     sprintf(confirmMsg, "Are you sure you want to delete member '%s' (ID %d)?", m->name, m->id);
                     if (MessageBox(hWnd, confirmMsg, "Confirm Deletion", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                        int previousActiveState = m->isActive;
                         m->isActive = 0;
-                        saveMembers(&g_sys);
+                        if (!saveMembers(&g_sys)) {
+                            m->isActive = previousActiveState;
+                            MessageBox(hWnd, "Could not save the member status change. The previous status was restored.",
+                                       "Save Error", MB_OK | MB_ICONERROR);
+                            break;
+                        }
                         populateMembersList();
                         refreshMemberCombos();
                         updateReportsText();
@@ -886,6 +954,10 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                     if (!m) break;
 
                     int planIdx = (int)SendMessage(g_hComboPlans, CB_GETCURSEL, 0, 0);
+                    if (planIdx < 0 || planIdx > 3) {
+                        MessageBox(hWnd, "Please select a valid membership plan.", "Validation Error", MB_OK | MB_ICONWARNING);
+                        break;
+                    }
                     PlanType selectedPlan = (PlanType)(planIdx + 1);
 
                     Date today = getCurrentDate();
@@ -893,12 +965,21 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                     Date newExpiry = calculateExpiryDate(newStartDate, selectedPlan);
                     double fee = getPlanFee(selectedPlan);
 
+                    Member previousMember = *m;
                     m->plan = selectedPlan;
                     m->expiryDate = newExpiry;
                     m->lastPaymentAmount = fee;
                     m->lastPaymentDate = today;
 
-                    saveMembers(&g_sys);
+                    /* addPaymentRecord persists the updated member and payment ledger
+                       together through the recovery journal. Do not save the member first:
+                       that could leave a renewed membership without its payment record if
+                       the application exits before the ledger transaction begins. */
+                    if (!addPaymentRecord(&g_sys, m->id, fee, today, selectedPlan, "Membership renewal")) {
+                        *m = previousMember;
+                        MessageBox(hWnd, "Could not save the renewal and payment. Previous membership details were restored.", "Save Error", MB_OK | MB_ICONERROR);
+                        break;
+                    }
                     populateMembersList();
                     updateReportsText();
 
@@ -910,7 +991,8 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
                 }
 
                 case ID_BTN_LOG_WORKOUT: {
-                    if (g_sys.workoutCount >= MAX_WORKOUTS) {
+                    if (g_sys.workoutCount >= MAX_WORKOUTS || g_sys.nextWorkoutId <= 0 ||
+                        g_sys.nextWorkoutId == INT_MAX) {
                         MessageBox(hWnd, "Workout storage capacity reached.", "Error", MB_OK | MB_ICONERROR);
                         break;
                     }
@@ -936,21 +1018,26 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
                     WorkoutLog w;
                     memset(&w, 0, sizeof(WorkoutLog));
-                    w.workoutId = g_sys.nextWorkoutId++;
+                    w.workoutId = g_sys.nextWorkoutId;
                     w.memberId = memId;
                     strncpy(w.exerciseName, ex, sizeof(w.exerciseName) - 1);
-                    w.sets = atoi(setsBuf);
-                    w.reps = atoi(repsBuf);
-                    w.weight = atof(wtBuf);
-                    w.duration = atoi(durBuf);
+                    if (!parseIntField(setsBuf, 1, 50, &w.sets) ||
+                        !parseIntField(repsBuf, 1, 500, &w.reps) ||
+                        !parseDoubleField(wtBuf, 0.0, 1000.0, &w.weight) ||
+                        !parseIntField(durBuf, 1, 600, &w.duration)) {
+                        MessageBox(hWnd, "Enter valid values: sets 1-50, reps 1-500, weight 0-1000 kg, duration 1-600 minutes.", "Validation Error", MB_OK | MB_ICONWARNING);
+                        break;
+                    }
                     w.date = getCurrentDate();
 
-                    if (w.sets <= 0) w.sets = 3;
-                    if (w.reps <= 0) w.reps = 10;
-                    if (w.duration <= 0) w.duration = 45;
-
                     g_sys.workouts[g_sys.workoutCount++] = w;
-                    saveWorkouts(&g_sys);
+                    g_sys.nextWorkoutId++;
+                    if (!saveWorkouts(&g_sys)) {
+                        g_sys.workoutCount--;
+                        g_sys.nextWorkoutId--;
+                        MessageBox(hWnd, "Could not save the workout. No record was added.", "Save Error", MB_OK | MB_ICONERROR);
+                        break;
+                    }
 
                     populateWorkoutsList(0);
                     updateReportsText();
@@ -1003,9 +1090,25 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
 
                 case ID_BTN_CREATE_BACKUP: {
                     if (createDataBackup()) {
-                        MessageBox(hWnd, "Backup files saved successfully in 'data/' folder:\n- members_backup.dat\n- workouts_backup.dat", "Backup Success", MB_OK | MB_ICONINFORMATION);
+                        MessageBox(hWnd, "Complete database backup saved as:\ndata/database_backup.dat\n\nAll three data files are stored in one atomic archive.", "Backup Success", MB_OK | MB_ICONINFORMATION);
                     } else {
                         MessageBox(hWnd, "Failed to create backup.", "Backup Error", MB_OK | MB_ICONERROR);
+                    }
+                    break;
+                }
+
+                case ID_BTN_RESTORE_BACKUP: {
+                    if (MessageBox(hWnd,
+                                   "Restoring will replace the current members, workouts, and payments with the saved backup. Continue?",
+                                   "Confirm Database Restore", MB_YESNO | MB_ICONWARNING) != IDYES) break;
+                    if (restoreDataBackup(&g_sys)) {
+                        refreshMemberCombos();
+                        populateMembersList();
+                        populateWorkoutsList(0);
+                        updateReportsText();
+                        MessageBox(hWnd, "Database restored successfully from data/database_backup.dat.", "Restore Complete", MB_OK | MB_ICONINFORMATION);
+                    } else {
+                        MessageBox(hWnd, "Restore failed. The current database was preserved or will be recovered from the transaction journal at next startup.", "Restore Error", MB_OK | MB_ICONERROR);
                     }
                     break;
                 }
@@ -1013,8 +1116,16 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
             break;
         }
 
+        case WM_CLOSE:
+            if (!saveAllData(&g_sys)) {
+                MessageBox(hWnd, "One or more data files could not be saved. The application will remain open so you can check the data folder.",
+                           "Save Error", MB_OK | MB_ICONERROR);
+                return 0;
+            }
+            DestroyWindow(hWnd);
+            return 0;
+
         case WM_DESTROY:
-            saveAllData(&g_sys);
             if (g_hFont) DeleteObject(g_hFont);
             PostQuitMessage(0);
             break;
@@ -1025,9 +1136,281 @@ static LRESULT CALLBACK MainWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM l
     return 0;
 }
 
+/* ========================================================================= */
+/* GUI ADMIN LOGIN                                                           */
+/* ========================================================================= */
+#define ID_LOGIN_PASSWORD  2001
+#define ID_LOGIN_SUBMIT    2002
+
+static HWND g_hLoginEdit = NULL;
+static bool g_guiLoginGranted = false;
+static int g_guiLoginAttempts = 3;
+
+static LRESULT CALLBACK AdminLoginWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+        case WM_CREATE:
+            CreateWindowEx(0, "STATIC", "Enter the administrator password:",
+                WS_CHILD | WS_VISIBLE, 20, 20, 300, 22,
+                hWnd, NULL, g_hInstance, NULL);
+            g_hLoginEdit = CreateWindowEx(WS_EX_CLIENTEDGE, "EDIT", "",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_AUTOHSCROLL,
+                20, 50, 300, 26, hWnd, (HMENU)(INT_PTR)ID_LOGIN_PASSWORD,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "BUTTON", "Login",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                20, 90, 140, 30, hWnd, (HMENU)(INT_PTR)ID_LOGIN_SUBMIT,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "BUTTON", "Cancel",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                180, 90, 140, 30, hWnd, (HMENU)(INT_PTR)IDCANCEL,
+                g_hInstance, NULL);
+            SetFocus(g_hLoginEdit);
+            return 0;
+
+        case WM_COMMAND:
+            if (LOWORD(wParam) == ID_LOGIN_SUBMIT &&
+                HIWORD(wParam) == BN_CLICKED) {
+                char password[64] = {0};
+                GetWindowText(g_hLoginEdit, password, sizeof(password));
+
+                if (verifyAdminPassword(password)) {
+                    g_guiLoginGranted = true;
+                    SecureZeroMemory(password, sizeof(password));
+                    DestroyWindow(hWnd);
+                    return 0;
+                }
+
+                SecureZeroMemory(password, sizeof(password));
+                g_guiLoginAttempts--;
+                if (g_guiLoginAttempts > 0) {
+                    char message[128];
+                    sprintf(message, "Incorrect password. %d attempt(s) remaining.",
+                            g_guiLoginAttempts);
+                    MessageBox(hWnd, message, "Login Failed",
+                               MB_OK | MB_ICONWARNING);
+                    SetWindowText(g_hLoginEdit, "");
+                    SetFocus(g_hLoginEdit);
+                } else {
+                    MessageBox(hWnd,
+                        "Maximum login attempts reached. The application will close.",
+                        "Access Denied", MB_OK | MB_ICONERROR);
+                    DestroyWindow(hWnd);
+                }
+                return 0;
+            }
+
+            if (LOWORD(wParam) == IDCANCEL) {
+                DestroyWindow(hWnd);
+                return 0;
+            }
+            break;
+
+        case WM_CLOSE:
+            DestroyWindow(hWnd);
+            return 0;
+    }
+
+    return DefWindowProc(hWnd, msg, wParam, lParam);
+}
+
+/* Returns true only after successful password verification. */
+static bool promptAdminLoginGUI(HINSTANCE hInstance) {
+    const char *className = "GymTrackerAdminLoginClass";
+    WNDCLASSEX wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = AdminLoginWndProc;
+    wc.hInstance = hInstance;
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = className;
+
+    if (!RegisterClassEx(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        MessageBox(NULL, "Could not register the login window.",
+                   "Login Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    g_guiLoginGranted = false;
+    g_guiLoginAttempts = 3;
+    g_hLoginEdit = NULL;
+
+    int width = 360;
+    int height = 175;
+    int x = (GetSystemMetrics(SM_CXSCREEN) - width) / 2;
+    int y = (GetSystemMetrics(SM_CYSCREEN) - height) / 2;
+
+    HWND hLogin = CreateWindowEx(
+        WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
+        className, "Gym Tracker - Admin Login",
+        WS_CAPTION | WS_SYSMENU,
+        x, y, width, height,
+        NULL, NULL, hInstance, NULL);
+
+    if (!hLogin) {
+        MessageBox(NULL, "Could not create the login window.",
+                   "Login Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    ShowWindow(hLogin, SW_SHOW);
+    UpdateWindow(hLogin);
+
+    MSG msg;
+    while (IsWindow(hLogin)) {
+        BOOL result = GetMessage(&msg, NULL, 0, 0);
+        if (result <= 0) {
+            if (result == 0) PostQuitMessage((int)msg.wParam);
+            if (IsWindow(hLogin)) DestroyWindow(hLogin);
+            break;
+        }
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
+
+    return g_guiLoginGranted;
+}
 
 
+/* ========================================================================= */
+/* FIRST-RUN ADMIN PASSWORD SETUP                                            */
+/* ========================================================================= */
+#define ID_SETUP_PASSWORD  2010
+#define ID_SETUP_CONFIRM   2011
+#define ID_SETUP_SUBMIT    2012
 
+static HWND g_hSetupPassword = NULL;
+static HWND g_hSetupConfirm = NULL;
+static bool g_guiSetupGranted = false;
+
+static LRESULT CALLBACK AdminSetupWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    (void)lParam;
+    switch (msg) {
+        case WM_CREATE:
+            CreateWindowEx(0, "STATIC", "Create an administrator password (at least 12 characters):",
+                WS_CHILD | WS_VISIBLE, 20, 15, 360, 22,
+                hWnd, NULL, g_hInstance, NULL);
+            g_hSetupPassword = CreateWindowEx(WS_EX_CLIENTEDGE, "EDIT", "",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_AUTOHSCROLL,
+                20, 42, 340, 26, hWnd, (HMENU)(INT_PTR)ID_SETUP_PASSWORD,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "STATIC", "Confirm password:",
+                WS_CHILD | WS_VISIBLE, 20, 78, 300, 22,
+                hWnd, NULL, g_hInstance, NULL);
+            g_hSetupConfirm = CreateWindowEx(WS_EX_CLIENTEDGE, "EDIT", "",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_PASSWORD | ES_AUTOHSCROLL,
+                20, 103, 340, 26, hWnd, (HMENU)(INT_PTR)ID_SETUP_CONFIRM,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "BUTTON", "Save Password",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                20, 145, 160, 32, hWnd, (HMENU)(INT_PTR)ID_SETUP_SUBMIT,
+                g_hInstance, NULL);
+            CreateWindowEx(0, "BUTTON", "Cancel",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP,
+                200, 145, 160, 32, hWnd, (HMENU)(INT_PTR)IDCANCEL,
+                g_hInstance, NULL);
+            SetFocus(g_hSetupPassword);
+            return 0;
+
+        case WM_COMMAND:
+            if (LOWORD(wParam) == ID_SETUP_SUBMIT && HIWORD(wParam) == BN_CLICKED) {
+                char password[64] = {0};
+                char confirmation[64] = {0};
+                GetWindowText(g_hSetupPassword, password, sizeof(password));
+                GetWindowText(g_hSetupConfirm, confirmation, sizeof(confirmation));
+
+                if (strlen(password) < 12) {
+                    MessageBox(hWnd, "Password must contain at least 12 characters.",
+                               "Password Validation", MB_OK | MB_ICONWARNING);
+                } else if (strcmp(password, confirmation) != 0) {
+                    MessageBox(hWnd, "The passwords do not match.",
+                               "Password Validation", MB_OK | MB_ICONWARNING);
+                } else if (!setAdminPassword(password)) {
+                    MessageBox(hWnd, "Could not securely save the password. Check the data folder and cryptography support.",
+                               "Setup Error", MB_OK | MB_ICONERROR);
+                } else {
+                    g_guiSetupGranted = true;
+                    SecureZeroMemory(password, sizeof(password));
+                    SecureZeroMemory(confirmation, sizeof(confirmation));
+                    DestroyWindow(hWnd);
+                    return 0;
+                }
+
+                SecureZeroMemory(password, sizeof(password));
+                SecureZeroMemory(confirmation, sizeof(confirmation));
+                SetWindowText(g_hSetupPassword, "");
+                SetWindowText(g_hSetupConfirm, "");
+                SetFocus(g_hSetupPassword);
+                return 0;
+            }
+            if (LOWORD(wParam) == IDCANCEL) {
+                DestroyWindow(hWnd);
+                return 0;
+            }
+            break;
+
+        case WM_CLOSE:
+            DestroyWindow(hWnd);
+            return 0;
+    }
+    return DefWindowProc(hWnd, msg, wParam, lParam);
+}
+
+static bool promptAdminPasswordSetupGUI(HINSTANCE hInstance) {
+    const char *className = "GymTrackerAdminSetupClass";
+    WNDCLASSEX wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = AdminSetupWndProc;
+    wc.hInstance = hInstance;
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    wc.lpszClassName = className;
+
+    if (!RegisterClassEx(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        MessageBox(NULL, "Could not register the password setup window.",
+                   "Setup Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    g_guiSetupGranted = false;
+    g_hSetupPassword = NULL;
+    g_hSetupConfirm = NULL;
+
+    HWND hSetup = CreateWindowEx(
+        WS_EX_DLGMODALFRAME | WS_EX_TOPMOST,
+        className, "Gym Tracker - First-Run Password Setup",
+        WS_CAPTION | WS_SYSMENU,
+        (GetSystemMetrics(SM_CXSCREEN) - 410) / 2,
+        (GetSystemMetrics(SM_CYSCREEN) - 230) / 2,
+        410, 230, NULL, NULL, hInstance, NULL);
+
+    if (!hSetup) {
+        MessageBox(NULL, "Could not create the password setup window.",
+                   "Setup Error", MB_OK | MB_ICONERROR);
+        return false;
+    }
+
+    ShowWindow(hSetup, SW_SHOW);
+    UpdateWindow(hSetup);
+
+    MSG msg;
+    while (IsWindow(hSetup)) {
+        BOOL result = GetMessage(&msg, NULL, 0, 0);
+        if (result <= 0) {
+            if (result == 0) PostQuitMessage((int)msg.wParam);
+            if (IsWindow(hSetup)) DestroyWindow(hSetup);
+            break;
+        }
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
+    return g_guiSetupGranted;
+}
+
+/* ========================================================================= */
+/* WINMAIN ENTRY POINT                                                       */
+/* ========================================================================= */
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {
     (void)hPrevInstance;
     (void)lpCmdLine;
@@ -1035,15 +1418,27 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     g_hInstance = hInstance;
     memset(&g_sys, 0, sizeof(GymSystem));
 
-
+    /* Initialize Windows Common Controls (Tab & ListView) */
     INITCOMMONCONTROLSEX icex;
     icex.dwSize = sizeof(INITCOMMONCONTROLSEX);
     icex.dwICC = ICC_TAB_CLASSES | ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES;
     InitCommonControlsEx(&icex);
 
     initFileStorage();
-    initAdminPassword();
-    loadAllData(&g_sys);
+    if (!initAdminPassword() && !promptAdminPasswordSetupGUI(hInstance)) {
+        return 0;
+    }
+
+    /* Do not initialize or expose the admin dashboard until login succeeds. */
+    if (!promptAdminLoginGUI(hInstance)) {
+        return 0;
+    }
+
+    if (!loadAllData(&g_sys)) {
+        MessageBox(NULL, "Saved database files are damaged or incomplete. The application will close to protect existing data. Restore a backup before continuing.",
+                   "Database Error", MB_OK | MB_ICONERROR);
+        return 1;
+    }
 
     WNDCLASSEX wc;
     memset(&wc, 0, sizeof(WNDCLASSEX));
@@ -1062,7 +1457,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         return 0;
     }
 
-
+    /* Window centered on screen */
     int w = 1000;
     int h = 680;
     int x = (GetSystemMetrics(SM_CXSCREEN) - w) / 2;

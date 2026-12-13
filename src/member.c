@@ -3,8 +3,9 @@
 #include "utils.h"
 #include "fileio.h"
 #include <ctype.h>
+#include <limits.h>
 
-
+/* Lookup member index by ID */
 int findMemberIndexById(const GymSystem *sys, int id) {
     if (!sys) return -1;
     for (int i = 0; i < sys->memberCount; i++) {
@@ -15,7 +16,7 @@ int findMemberIndexById(const GymSystem *sys, int id) {
     return -1;
 }
 
-
+/* Get pointer to Member by ID */
 Member* getMemberById(GymSystem *sys, int id) {
     int idx = findMemberIndexById(sys, id);
     if (idx != -1) {
@@ -24,7 +25,7 @@ Member* getMemberById(GymSystem *sys, int id) {
     return NULL;
 }
 
-
+/* Const pointer lookup */
 const Member* getMemberByIdConst(const GymSystem *sys, int id) {
     int idx = findMemberIndexById(sys, id);
     if (idx != -1) {
@@ -33,7 +34,7 @@ const Member* getMemberByIdConst(const GymSystem *sys, int id) {
     return NULL;
 }
 
-
+/* Display formatted member summary card */
 void displayMemberCard(const Member *m) {
     if (!m) return;
     char joinStr[16], expiryStr[16];
@@ -55,7 +56,7 @@ void displayMemberCard(const Member *m) {
     printf("--------------------------------------------------\n");
 }
 
-
+/* Display single row for table view */
 void displayMemberRow(const Member *m) {
     if (!m) return;
     char joinStr[12], expStr[12];
@@ -67,9 +68,10 @@ void displayMemberRow(const Member *m) {
            m->id, m->name, m->phone, getPlanName(m->plan), joinStr, expStr, getStatusString(status));
 }
 
-
+/* Add a new member */
 void addMemberUI(GymSystem *sys) {
-    if (sys->memberCount >= MAX_MEMBERS) {
+    if (sys->memberCount >= MAX_MEMBERS || sys->nextMemberId <= 0 ||
+        sys->nextMemberId == INT_MAX) {
         printf("\n[-] Error: Member capacity reached (%d max).\n", MAX_MEMBERS);
         pauseScreen();
         return;
@@ -114,14 +116,21 @@ void addMemberUI(GymSystem *sys) {
     sys->memberCount++;
     sys->nextMemberId++;
 
-    saveMembers(sys);
+    if (!addPaymentRecord(sys, newMember.id, newMember.lastPaymentAmount,
+                          newMember.lastPaymentDate, newMember.plan, "Initial membership payment")) {
+        sys->memberCount--;
+        sys->nextMemberId--;
+        printf("\n[-] Could not save the member and initial payment. Registration was cancelled.\n");
+        pauseScreen();
+        return;
+    }
 
     printf("\n[+] Member registered successfully!\n");
     displayMemberCard(&newMember);
     pauseScreen();
 }
 
-
+/* View all registered members */
 void viewAllMembersUI(const GymSystem *sys) {
     clearScreen();
     printf("========================================================================================\n");
@@ -155,7 +164,7 @@ void viewAllMembersUI(const GymSystem *sys) {
     pauseScreen();
 }
 
-
+/* Case-insensitive string search helper */
 static bool stringContainsCaseInsensitive(const char *haystack, const char *needle) {
     if (!haystack || !needle) return false;
     char h[128], n[128];
@@ -170,7 +179,7 @@ static bool stringContainsCaseInsensitive(const char *haystack, const char *need
     return (strstr(h, n) != NULL);
 }
 
-
+/* Search member by ID or by Name */
 void searchMemberUI(const GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -224,7 +233,7 @@ void searchMemberUI(const GymSystem *sys) {
     pauseScreen();
 }
 
-
+/* Update member information */
 void updateMemberUI(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -253,6 +262,7 @@ void updateMemberUI(GymSystem *sys) {
     int opt = getIntInput("Choice (1-6): ", 1, 6);
     if (opt == 6) return;
 
+    Member previousMember = *m;
     if (opt == 1 || opt == 5) {
         getStringInput("New Name: ", m->name, sizeof(m->name), false);
     }
@@ -266,13 +276,18 @@ void updateMemberUI(GymSystem *sys) {
         getStringInput("New Address: ", m->address, sizeof(m->address), false);
     }
 
-    saveMembers(sys);
+    if (!saveMembers(sys)) {
+        *m = previousMember;
+        printf("\n[-] Could not save member changes. Previous details were restored.\n");
+        pauseScreen();
+        return;
+    }
     printf("\n[+] Member updated successfully!\n");
     displayMemberCard(m);
     pauseScreen();
 }
 
-
+/* Delete member (soft-delete) */
 void deleteMemberUI(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -294,9 +309,14 @@ void deleteMemberUI(GymSystem *sys) {
 
     int confirm = getIntInput("Choice (1-2): ", 1, 2);
     if (confirm == 1) {
+        int previousActiveState = m->isActive;
         m->isActive = 0;
-        saveMembers(sys);
-        printf("\n[+] Member ID %d has been removed.\n", id);
+        if (!saveMembers(sys)) {
+            m->isActive = previousActiveState;
+            printf("\n[-] Could not save deletion. The previous member status was restored.\n");
+        } else {
+            printf("\n[+] Member ID %d has been removed.\n", id);
+        }
     } else {
         printf("\n[*] Deletion cancelled.\n");
     }

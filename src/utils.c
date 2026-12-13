@@ -1,5 +1,11 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include "utils.h"
 #include <ctype.h>
+#include <errno.h>
+#include <math.h>
 
 #ifdef _WIN32
 #include <conio.h>
@@ -8,16 +14,15 @@
 #include <unistd.h>
 #endif
 
-
+/* Return current system date */
 Date getCurrentDate(void) {
     time_t t = time(NULL);
     struct tm tm_info;
-    struct tm *localInfo = localtime(&t);
-    if (localInfo) {
-        tm_info = *localInfo;
-    } else {
-        memset(&tm_info, 0, sizeof(tm_info));
-    }
+#if defined(_WIN32)
+    localtime_s(&tm_info, &t);
+#else
+    localtime_r(&t, &tm_info);
+#endif
 
     Date d;
     d.day = tm_info.tm_mday;
@@ -26,14 +31,14 @@ Date getCurrentDate(void) {
     return d;
 }
 
-
+/* Leap year test */
 bool isLeapYear(int year) {
     if (year % 400 == 0) return true;
     if (year % 100 == 0) return false;
     return (year % 4 == 0);
 }
 
-
+/* Get days in a specific month */
 int getDaysInMonth(int month, int year) {
     static const int daysPerMonth[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
     if (month < 1 || month > 12) return 0;
@@ -43,7 +48,7 @@ int getDaysInMonth(int month, int year) {
     return daysPerMonth[month - 1];
 }
 
-
+/* Validate date */
 bool isValidDate(Date d) {
     if (d.year < 1900 || d.year > 2100) return false;
     if (d.month < 1 || d.month > 12) return false;
@@ -52,13 +57,13 @@ bool isValidDate(Date d) {
     return true;
 }
 
-
+/* Format date as YYYY-MM-DD */
 void formatDate(Date d, char *buffer) {
     if (!buffer) return;
     sprintf(buffer, "%04d-%02d-%02d", d.year, d.month, d.day);
 }
 
-
+/* Compare two dates: -1 if d1 < d2, 0 if equal, 1 if d1 > d2 */
 int compareDates(Date d1, Date d2) {
     if (d1.year != d2.year) {
         return (d1.year < d2.year) ? -1 : 1;
@@ -72,7 +77,7 @@ int compareDates(Date d1, Date d2) {
     return 0;
 }
 
-
+/* Add months to date, properly handling month ends and leap years */
 Date addMonthsToDate(Date start, int months) {
     Date result = start;
     int totalMonths = (result.year * 12) + (result.month - 1) + months;
@@ -86,19 +91,19 @@ Date addMonthsToDate(Date start, int months) {
     return result;
 }
 
-
+/* Helper to convert date to Julian-like day number for distance calculation */
 static long dateToDayNumber(Date d) {
     long m = (d.month + 9) % 12;
     long y = d.year - m / 10;
     return 365 * y + y / 4 - y / 100 + y / 400 + (m * 306 + 5) / 10 + (d.day - 1);
 }
 
-
+/* Returns difference in days (d2 - d1) */
 int daysBetweenDates(Date d1, Date d2) {
     return (int)(dateToDayNumber(d2) - dateToDayNumber(d1));
 }
 
-
+/* Clear console */
 void clearScreen(void) {
 #ifdef _WIN32
     system("cls");
@@ -107,15 +112,15 @@ void clearScreen(void) {
 #endif
 }
 
-
+/* Navigation request shared by console screens. */
 int navigationRequest = 0;
 
-
+/* Display a separate navigation section for every result screen. */
 void printNavigationOptions(void) {
     printf("\n--- Navigation ---\n 0. Previous Section\n 9. Return to Main Menu\n");
 }
 
-
+/* Enter continues, 0/B returns, and 9/M opens the main menu. */
 void pauseScreen(void) {
     char input[32];
     printNavigationOptions();
@@ -129,7 +134,7 @@ void pauseScreen(void) {
     }
 }
 
-
+/* Trim leading and trailing whitespace */
 void trimWhitespace(char *str) {
     if (!str) return;
     char *start = str;
@@ -150,13 +155,20 @@ void trimWhitespace(char *str) {
     }
 }
 
-
+/* Safe string input with trim and length validation */
 bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty) {
     char buffer[256];
+    if (!dest || maxLen <= 0) return false;
     while (1) {
         printf("%s", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
             return false;
+        }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Error: Input is too long. Please try again.\n");
+            continue;
         }
         trimWhitespace(buffer);
         if (strlen(buffer) == 0) {
@@ -177,13 +189,19 @@ bool getStringInput(const char *prompt, char *dest, int maxLen, bool allowEmpty)
     }
 }
 
-
+/* Safe integer input with range check */
 int getIntInput(const char *prompt, int minVal, int maxVal) {
     char buffer[64];
     int value;
     while (1) {
         printf("%s", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
+            return minVal;
+        }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Error: Input is too long. Please try again.\n");
             continue;
         }
         trimWhitespace(buffer);
@@ -192,8 +210,9 @@ int getIntInput(const char *prompt, int minVal, int maxVal) {
             continue;
         }
         char *endptr;
+        errno = 0;
         long parsed = strtol(buffer, &endptr, 10);
-        if (*endptr != '\0') {
+        if (endptr == buffer || errno == ERANGE || *endptr != '\0') {
             printf("Error: Invalid numeric input. Please enter digits only.\n");
             continue;
         }
@@ -207,13 +226,19 @@ int getIntInput(const char *prompt, int minVal, int maxVal) {
     return value;
 }
 
-
+/* Read a menu choice. Press B to return to the previous menu. */
 int getMenuChoice(const char *prompt, int minVal, int maxVal) {
     char buffer[64];
     while (1) {
         printf("%s", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
             return -1;
+        }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Invalid choice. Input is too long.\\n");
+            continue;
         }
         trimWhitespace(buffer);
         if ((buffer[0] == 'b' || buffer[0] == 'B' || buffer[0] == '0') && buffer[1] == '\0') return -1;
@@ -223,8 +248,10 @@ int getMenuChoice(const char *prompt, int minVal, int maxVal) {
             continue;
         }
         char *endptr;
+        errno = 0;
         long parsed = strtol(buffer, &endptr, 10);
-        if (*endptr != '\0' || parsed < minVal || parsed > maxVal) {
+        if (endptr == buffer || errno == ERANGE || *endptr != '\0' ||
+            parsed < minVal || parsed > maxVal) {
             printf("Invalid choice. Enter %d-%d, 0 for Previous Section, or 9 for Main Menu.\n", minVal, maxVal);
             continue;
         }
@@ -232,13 +259,19 @@ int getMenuChoice(const char *prompt, int minVal, int maxVal) {
     }
 }
 
-
+/* Safe double input with range check */
 double getDoubleInput(const char *prompt, double minVal, double maxVal) {
     char buffer[64];
     double value;
     while (1) {
         printf("%s", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
+            return minVal;
+        }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Error: Input is too long. Please try again.\\n");
             continue;
         }
         trimWhitespace(buffer);
@@ -247,8 +280,9 @@ double getDoubleInput(const char *prompt, double minVal, double maxVal) {
             continue;
         }
         char *endptr;
+        errno = 0;
         value = strtod(buffer, &endptr);
-        if (*endptr != '\0') {
+        if (endptr == buffer || errno == ERANGE || *endptr != '\0' || !isfinite(value)) {
             printf("Error: Invalid numeric input. Please enter a valid decimal number.\n");
             continue;
         }
@@ -261,29 +295,39 @@ double getDoubleInput(const char *prompt, double minVal, double maxVal) {
     return value;
 }
 
-
+/* Safe Date input in YYYY-MM-DD or DD-MM-YYYY format */
 bool getDateInput(const char *prompt, Date *outDate) {
     char buffer[64];
+    if (!outDate) return false;
     while (1) {
         printf("%s (YYYY-MM-DD, or leave blank for today): ", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
             return false;
+        }
+        if (!strchr(buffer, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            printf("Error: Date input is too long.\\n");
+            continue;
         }
         trimWhitespace(buffer);
         if (strlen(buffer) == 0) {
             *outDate = getCurrentDate();
             return true;
         }
-        int y, m, d;
-        if (sscanf(buffer, "%d-%d-%d", &y, &m, &d) == 3) {
+        int y, m, d, consumed = 0;
+        if (sscanf(buffer, "%d-%d-%d%n", &y, &m, &d, &consumed) == 3 &&
+            buffer[consumed] == '\0') {
             Date temp = { d, m, y };
             if (isValidDate(temp)) {
                 *outDate = temp;
                 return true;
             }
         }
-
-        if (sscanf(buffer, "%d/%d/%d", &d, &m, &y) == 3) {
+        /* Also allow DD/MM/YYYY, but reject trailing characters. */
+        consumed = 0;
+        if (sscanf(buffer, "%d/%d/%d%n", &d, &m, &y, &consumed) == 3 &&
+            buffer[consumed] == '\0') {
             Date temp = { d, m, y };
             if (isValidDate(temp)) {
                 *outDate = temp;
@@ -294,14 +338,16 @@ bool getDateInput(const char *prompt, Date *outDate) {
     }
 }
 
-
+/* Masked password reader */
 void getPasswordInput(const char *prompt, char *dest, int maxLen) {
+    if (!dest || maxLen <= 0) return;
+    dest[0] = '\0';
     printf("%s", prompt);
-    int idx = 0;
 #ifdef _WIN32
+    int idx = 0;
     int ch;
     while ((ch = _getch()) != '\r' && ch != '\n' && ch != EOF) {
-        if (ch == '\b') {
+        if (ch == '\b') { /* Backspace */
             if (idx > 0) {
                 idx--;
                 printf("\b \b");
@@ -314,9 +360,19 @@ void getPasswordInput(const char *prompt, char *dest, int maxLen) {
     dest[idx] = '\0';
     printf("\n");
 #else
-
+    /* Fallback for non-windows */
     if (fgets(dest, maxLen, stdin)) {
-        trimWhitespace(dest);
+        if (!strchr(dest, '\n') && !feof(stdin)) {
+            int ch;
+            while ((ch = getchar()) != '\n' && ch != EOF) { }
+            dest[0] = '\0';
+        } else {
+            size_t length = strlen(dest);
+            while (length > 0 &&
+                   (dest[length - 1] == '\n' || dest[length - 1] == '\r')) {
+                dest[--length] = '\0';
+            }
+        }
     }
 #endif
 }

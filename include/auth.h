@@ -3,10 +3,12 @@
 
 #include "common.h"
 
-
-void initAdminPassword(void);
+/* Admin authentication functions */
+bool initAdminPassword(void);
+bool setupAdminPassword(void);
+bool setAdminPassword(const char *password);
 bool verifyAdminPassword(const char *inputPassword);
 bool changeAdminPassword(void);
 bool promptAdminLogin(void);
 
-#endif
+#endif /* AUTH_H */
