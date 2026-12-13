@@ -2,8 +2,43 @@
 #include "member.h"
 #include "utils.h"
 #include "fileio.h"
+#include <math.h>
+#include <limits.h>
 
 
+/* Append a payment transaction and roll back the in-memory ledger on write failure. */
+bool addPaymentRecord(GymSystem *sys, int memberId, double amount,
+                      Date date, PlanType plan, const char *note) {
+    PaymentRecord record;
+    if (!sys || sys->paymentCount < 0 || sys->paymentCount >= MAX_PAYMENTS ||
+        sys->nextPaymentId <= 0 || sys->nextPaymentId == INT_MAX ||
+        memberId <= 0 || !isfinite(amount) || amount < 0.0 ||
+        plan < PLAN_MONTHLY || plan > PLAN_YEARLY || !isValidDate(date)) {
+        return false;
+    }
+
+    memset(&record, 0, sizeof(record));
+    record.paymentId = sys->nextPaymentId;
+    record.memberId = memberId;
+    record.amount = amount;
+    record.date = date;
+    record.plan = plan;
+    if (note) {
+        strncpy(record.note, note, sizeof(record.note) - 1);
+        record.note[sizeof(record.note) - 1] = '\0';
+    }
+
+    sys->payments[sys->paymentCount++] = record;
+    sys->nextPaymentId++;
+    if (!saveMemberAndPaymentsAtomically(sys)) {
+        sys->paymentCount--;
+        sys->nextPaymentId--;
+        return false;
+    }
+    return true;
+}
+
+/* Fixed plan catalogue */
 static const PlanInfo PLAN_CATALOGUE[] = {
     { PLAN_MONTHLY,     "Monthly",      1,  30.00 },
     { PLAN_QUARTERLY,   "Quarterly",    3,  80.00 },
@@ -44,13 +79,13 @@ void displayAvailablePlans(void) {
     printf("-------------------------------------------------\n");
 }
 
-
+/* Calculate expiry date based on plan duration in months */
 Date calculateExpiryDate(Date startDate, PlanType plan) {
     int months = getPlanDuration(plan);
     return addMonthsToDate(startDate, months);
 }
 
-
+/* Evaluate membership status against today's date */
 MembershipStatus getMembershipStatus(Date expiryDate) {
     Date today = getCurrentDate();
     int cmp = compareDates(expiryDate, today);
@@ -73,7 +108,7 @@ const char* getStatusString(MembershipStatus status) {
     }
 }
 
-
+/* Renew or upgrade membership */
 void renewOrUpgradeMembershipUI(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -108,7 +143,7 @@ void renewOrUpgradeMembershipUI(GymSystem *sys) {
     Date today = getCurrentDate();
     Date newStartDate;
 
-
+    /* If still active, extend from current expiry date; if expired, start from today */
     if (compareDates(m->expiryDate, today) > 0) {
         newStartDate = m->expiryDate;
         printf("\n[*] Existing plan is still active. Extension will begin from current expiry date.\n");
@@ -131,12 +166,20 @@ void renewOrUpgradeMembershipUI(GymSystem *sys) {
     printf("\nConfirm payment of $%.2f?\n 1. Yes, process payment\n 2. Cancel\n", fee);
     int confirm = getIntInput("Choice (1-2): ", 1, 2);
     if (confirm == 1) {
+        Member previousMember = *m;
         m->plan = selectedPlan;
         m->expiryDate = newExpiry;
         m->lastPaymentAmount = fee;
         m->lastPaymentDate = today;
 
-        saveMembers(sys);
+        if (!addPaymentRecord(sys, m->id, fee, today, selectedPlan, "Membership renewal")) {
+            *m = previousMember;
+            /* The atomic helper already rolls persistent files back on failure.
+               Do not issue a standalone save here: it could bypass recovery. */
+            printf("\n[-] Could not save the renewal and payment. Previous membership details were restored.\n");
+            pauseScreen();
+            return;
+        }
         printf("\n[+] Membership successfully renewed/upgraded!\n");
         displayMemberCard(m);
     } else {
@@ -146,7 +189,7 @@ void renewOrUpgradeMembershipUI(GymSystem *sys) {
     pauseScreen();
 }
 
-
+/* View members categorized by active, expiring soon, or expired */
 void viewMembershipsByStatusUI(const GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -205,7 +248,7 @@ void viewMembershipsByStatusUI(const GymSystem *sys) {
     pauseScreen();
 }
 
-
+/* Record a manual payment / fee adjustment */
 void recordPaymentUI(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -225,9 +268,16 @@ void recordPaymentUI(GymSystem *sys) {
     Date paymentDate;
     getDateInput("Payment Date", &paymentDate);
 
+    Member previousMember = *m;
     m->lastPaymentAmount = amount;
     m->lastPaymentDate = paymentDate;
-    saveMembers(sys);
+    if (!addPaymentRecord(sys, m->id, amount, paymentDate, m->plan, "Manual payment")) {
+        *m = previousMember;
+        /* The atomic helper already rolls persistent files back on failure. */
+        printf("\n[-] Could not save the payment. Previous member payment details were restored.\n");
+        pauseScreen();
+        return;
+    }
 
     printf("\n[+] Payment of $%.2f recorded successfully for Member %s (ID %d)!\n", amount, m->name, m->id);
     pauseScreen();
