@@ -3,7 +3,7 @@
 #include "utils.h"
 #include "fileio.h"
 
-/* Fixed plan catalogue */
+
 static const PlanInfo PLAN_CATALOGUE[] = {
     { PLAN_MONTHLY,     "Monthly",      1,  30.00 },
     { PLAN_QUARTERLY,   "Quarterly",    3,  80.00 },
@@ -44,13 +44,13 @@ void displayAvailablePlans(void) {
     printf("-------------------------------------------------\n");
 }
 
-/* Calculate expiry date based on plan duration in months */
+
 Date calculateExpiryDate(Date startDate, PlanType plan) {
     int months = getPlanDuration(plan);
     return addMonthsToDate(startDate, months);
 }
 
-/* Evaluate membership status against today's date */
+
 MembershipStatus getMembershipStatus(Date expiryDate) {
     Date today = getCurrentDate();
     int cmp = compareDates(expiryDate, today);
@@ -73,7 +73,7 @@ const char* getStatusString(MembershipStatus status) {
     }
 }
 
-/* Renew or upgrade membership */
+
 void renewOrUpgradeMembershipUI(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -108,7 +108,7 @@ void renewOrUpgradeMembershipUI(GymSystem *sys) {
     Date today = getCurrentDate();
     Date newStartDate;
 
-    /* If still active, extend from current expiry date; if expired, start from today */
+
     if (compareDates(m->expiryDate, today) > 0) {
         newStartDate = m->expiryDate;
         printf("\n[*] Existing plan is still active. Extension will begin from current expiry date.\n");
@@ -146,7 +146,7 @@ void renewOrUpgradeMembershipUI(GymSystem *sys) {
     pauseScreen();
 }
 
-/* View members categorized by active, expiring soon, or expired */
+
 void viewMembershipsByStatusUI(const GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -205,7 +205,7 @@ void viewMembershipsByStatusUI(const GymSystem *sys) {
     pauseScreen();
 }
 
-/* Record a manual payment / fee adjustment */
+
 void recordPaymentUI(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");

@@ -9,12 +9,12 @@
 #define CREATE_DIR(d) mkdir(d, 0755)
 #endif
 
-/* Initialize directory */
+
 void initFileStorage(void) {
     CREATE_DIR("data");
 }
 
-/* Save members to binary file */
+
 bool saveMembers(const GymSystem *sys) {
     if (!sys) return false;
     initFileStorage();
@@ -25,14 +25,14 @@ bool saveMembers(const GymSystem *sys) {
         return false;
     }
 
-    /* Write count and nextMemberId first */
+
     if (fwrite(&sys->memberCount, sizeof(int), 1, fp) != 1 ||
         fwrite(&sys->nextMemberId, sizeof(int), 1, fp) != 1) {
         fclose(fp);
         return false;
     }
 
-    /* Write member records */
+
     if (sys->memberCount > 0) {
         size_t written = fwrite(sys->members, sizeof(Member), (size_t)sys->memberCount, fp);
         if (written != (size_t)sys->memberCount) {
@@ -45,14 +45,14 @@ bool saveMembers(const GymSystem *sys) {
     return true;
 }
 
-/* Load members from binary file */
+
 bool loadMembers(GymSystem *sys) {
     if (!sys) return false;
     initFileStorage();
 
     FILE *fp = fopen(MEMBERS_FILE, "rb");
     if (!fp) {
-        /* File doesn't exist yet, start empty */
+
         sys->memberCount = 0;
         sys->nextMemberId = 1001;
         return true;
@@ -78,7 +78,7 @@ bool loadMembers(GymSystem *sys) {
     return true;
 }
 
-/* Save workouts to binary file */
+
 bool saveWorkouts(const GymSystem *sys) {
     if (!sys) return false;
     initFileStorage();
@@ -107,7 +107,7 @@ bool saveWorkouts(const GymSystem *sys) {
     return true;
 }
 
-/* Load workouts from binary file */
+
 bool loadWorkouts(GymSystem *sys) {
     if (!sys) return false;
     initFileStorage();
@@ -139,21 +139,21 @@ bool loadWorkouts(GymSystem *sys) {
     return true;
 }
 
-/* Save both members and workouts */
+
 bool saveAllData(const GymSystem *sys) {
     bool ok1 = saveMembers(sys);
     bool ok2 = saveWorkouts(sys);
     return ok1 && ok2;
 }
 
-/* Load both members and workouts */
+
 bool loadAllData(GymSystem *sys) {
     bool ok1 = loadMembers(sys);
     bool ok2 = loadWorkouts(sys);
     return ok1 && ok2;
 }
 
-/* File copy helper for backups */
+
 static bool copyBinaryFile(const char *srcPath, const char *dstPath) {
     FILE *src = fopen(srcPath, "rb");
     if (!src) return false;
@@ -174,7 +174,7 @@ static bool copyBinaryFile(const char *srcPath, const char *dstPath) {
     return true;
 }
 
-/* Create backup of existing data files */
+
 bool createDataBackup(void) {
     bool b1 = copyBinaryFile(MEMBERS_FILE, "data/members_backup.dat");
     bool b2 = copyBinaryFile(WORKOUTS_FILE, "data/workouts_backup.dat");
