@@ -24,7 +24,7 @@ Small to mid-sized fitness centers frequently depend on traditional manual recor
 - Inability for fitness members to visualize progress or record personal records (PRs).
 - Data loss or accidental corruption.
 
-The **Gym Membership and Workout Tracker** is an course-project application with console and Windows GUI interfaces built in pure **C**. It offers a structured, reliable, and high-performance system for both gym staff and athletes, featuring:
+The **Gym Membership and Workout Tracker** is a course-project application with console and Windows GUI interfaces built in pure **C**. It offers a structured, reliable, and high-performance system for both gym staff and athletes, featuring:
 1. **Menu-Driven Interactive Interface:** Intuitive role-based menus (Administrator Dashboard and Member Self-Portal).
 2. **Deterministic Expiry Calculations:** Leap-year compliant date mathematics that project accurate expiry dates across Monthly, Quarterly, Half-Yearly, and Yearly terms.
 3. **Comprehensive Workout & PR Logging:** Detailed workout sets, reps, load, and duration logging, paired with automatic Personal Best analysis.
@@ -132,7 +132,7 @@ typedef struct {
     int workoutCount;            /* Current workout log count */
     int nextMemberId;            /* Auto-increment counter for members */
     int nextWorkoutId;           /* Auto-increment counter for workouts */
-    PaymentRecord payments[2000]; /* Payment transaction ledger */
+    PaymentRecord payments[MAX_PAYMENTS]; /* Payment transaction ledger */
     int paymentCount;
     int nextPaymentId;
 } GymSystem;
@@ -182,8 +182,7 @@ typedef struct {
 
 ### 5.1 Leap Year & Days-In-Month Calculation
 The Gregorian calendar leap year rule is enforced:
-$$\text{isLeapYear}(Y) = (Y \pmod{400} == 0) \lor ((Y \pmod{4} == 0) \land (Y \pmod{100} 
-eq 0))$$
+$$\text{isLeapYear}(Y) = (Y \pmod{400} == 0) \lor ((Y \pmod{4} == 0) \land (Y \pmod{100} \neq 0))$$
 
 ```c
 int getDaysInMonth(int month, int year) {
