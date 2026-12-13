@@ -7,7 +7,7 @@ A C-based application for managing gym members, membership plans, payments, and 
 - **Team:** Council of Kangs
 - **Language:** C (C99)
 - **GUI:** Windows API (Win32)
-- **Storage:** Binary files (member, workout, and payment transaction records)
+- **Storage:** Versioned binary files with validation, recovery journaling, and atomic backup/restore
 
 ### Team Members
 
@@ -21,7 +21,7 @@ A C-based application for managing gym members, membership plans, payments, and 
 
 The application is designed to help a gym keep track of its members and their activity. It supports member registration, membership renewals, expiry-date calculations, workout logging, personal records, and report generation.
 
-Member and workout information is stored in binary data files so that records can be loaded again when the application is reopened.
+Member, workout, and payment information is stored in validated binary data files. Coordinated updates use a recovery journal, and backup/restore uses a single validated archive.
 
 ## Application Interfaces
 
@@ -177,7 +177,8 @@ The application includes four membership plans:
 
 - Record exercise name, sets, reps, weight, duration, and date.
 - View workout history.
-- Track personal bests for exercises.
+- Track personal bests for exercises using maximum weight, with reps as a tie-breaker.
+- Roll back in-memory workout changes when a save operation fails.
 
 ### Reports and Data Backup
 
@@ -196,3 +197,8 @@ The application includes four membership plans:
 - The console application is more suitable for command-line environments.
 - The application uses local binary files for data storage.
 - Keep backup copies of the files in the `data/` directory.
+
+
+## Development Contributions
+
+See [CONTRIBUTIONS.md](CONTRIBUTIONS.md) for module ownership, implementation work, and verification coverage. The workout and reporting contribution includes console workout tracking, PR analytics, member reports, related GUI hardening, and persistence regression tests.
