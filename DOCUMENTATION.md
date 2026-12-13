@@ -247,14 +247,16 @@ The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 | TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | NOT RUN |
 | TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | NOT RUN |
 | TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | NOT RUN |
-| TC-10 | Payment Ledger | Register a member, renew, and record a manual payment | Each transaction is retained and the report total equals their sum | NOT RUN |\n| TC-11 | Corrupt Database Guard | Truncate a data file | Startup stops without overwriting the existing files | NOT RUN |
+| TC-10 | Payment Ledger | Register a member, renew, and record a manual payment | Each transaction is retained and the report total equals their sum | NOT RUN |
+| TC-11 | Corrupt Database Guard | Truncate a data file | Startup stops without overwriting the existing files | NOT RUN |
 | TC-12 | Legacy Format Migration | Open a valid database using the previous header format, then save | Existing records load; next save writes the versioned header | NOT RUN |
 | TC-13 | Interrupted Member/Payment Transaction | Simulate interruption after one file replacement while a valid transaction journal and snapshots exist | Startup restores both pre-transaction files before loading | NOT RUN |
 | TC-14 | Workout Analytics Date Boundaries | Select a one-day range containing one workout | Only records on the selected date are counted | AUTOMATED TEST |
 | TC-15 | Workout Analytics Member Isolation | Include another member's workout in the same period | Other member's record is excluded | AUTOMATED TEST |
 | TC-16 | Training Volume Calculation | 3 sets × 10 reps × 50 kg and 4 × 8 × 60 kg | Total weighted volume = 3,420 kg-reps | AUTOMATED TEST |
 | TC-17 | Empty Workout Period | Select a valid period with no matching workouts | All metrics return zero without an error | AUTOMATED TEST |
-| TC-18 | Invalid Analytics Input | Reverse the date range or provide invalid date/member/count values | Calculation rejects invalid request | AUTOMATED TEST |\n| TC-19 | Unique Workout-Day Session Count | Log multiple exercises for one member on the same date | All exercise metrics are included, but the date counts as one session | AUTOMATED TEST |\n| TC-20 | Non-Finite Workout Weight | Supply NaN or infinity as a stored weight | Invalid record is skipped and report totals remain finite | AUTOMATED TEST |
+| TC-18 | Invalid Analytics Input | Reverse the date range or provide invalid date/member/count values | Calculation rejects invalid request | AUTOMATED TEST |
+| TC-19 | Unique Workout-Day Session Count | Log multiple exercises for one member on the same date | All exercise metrics are included, but the date counts as one session | AUTOMATED TEST |\n| TC-20 | Non-Finite Workout Weight | Supply NaN or infinity as a stored weight | Invalid record is skipped and report totals remain finite | AUTOMATED TEST |
 
 
 ## 8. Workout and Reporting Verification
