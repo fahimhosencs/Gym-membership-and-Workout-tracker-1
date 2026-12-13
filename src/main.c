@@ -234,10 +234,11 @@ int main(void) {
         printf(" 1. Admin Login\n");
         printf(" 2. Member Portal\n");
         printf(" 3. View Gym Plans & General Info\n");
-        printf(" 4. Save and Exit\n");
+        printf(" 4. Save All Data\n");
+        printf(" 5. Save and Exit\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-4): ", 1, 4);
+        int choice = getIntInput("Select Option (1-5): ", 1, 5);
         if (choice == 1) {
             clearScreen();
             if (promptAdminLogin()) {
@@ -262,6 +263,11 @@ int main(void) {
             printf(" - Instant report export to text file\n");
             pauseScreen();
         } else if (choice == 4) {
+            saveAllData(&systemState);
+            printf("\n[+] All gym records saved successfully.\n");
+            printf("[*] You can continue using the system.\n");
+            pauseScreen();
+        } else if (choice == 5) {
             saveAllData(&systemState);
             printf("\n[+] All gym records saved safely to disk.\n");
             printf("[*] Thank you for using Council of Kangs Gym Tracker! Goodbye.\n\n");
