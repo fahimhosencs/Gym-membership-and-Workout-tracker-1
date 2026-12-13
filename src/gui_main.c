@@ -1,4 +1,5 @@
 #define _WIN32_WINNT 0x0501
+#define _WIN32_IE 0x0500
 #include <windows.h>
 #include <commctrl.h>
 #include <stdio.h>
@@ -85,6 +86,17 @@ static void populateWorkoutsList(int filterMemberId);
 static void refreshMemberCombos(void);
 static void updateReportsText(void);
 static void switchTab(int tabIndex);
+
+
+static int stringsEqualCaseInsensitive(const char *a, const char *b) {
+    if (!a || !b) return 0;
+    while (*a && *b) {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0;
+        a++;
+        b++;
+    }
+    return *a == '\0' && *b == '\0';
+}
 
 
 static void setControlFont(HWND hWnd) {
@@ -311,7 +323,7 @@ static void showPersonalBestsDialog(HWND hParent, int memberId) {
 
         int foundIdx = -1;
         for (int k = 0; k < distinctCount; k++) {
-            if (strcasecmp(uniqueExercises[k], w->exerciseName) == 0) {
+            if (stringsEqualCaseInsensitive(uniqueExercises[k], w->exerciseName)) {
                 foundIdx = k;
                 break;
             }
