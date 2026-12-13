@@ -18,6 +18,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libssl-dev
       - name: Build CLI
         run: make clean all
+      - name: Compile persistence regression test
+        run: gcc -Wall -Wextra -std=c99 -Iinclude tests/test_persistence.c src/fileio.c src/utils.c -lm -o persistence_test
+      - name: Run persistence regression test
+        run: ./persistence_test
 
   windows-mingw:
     runs-on: windows-latest
