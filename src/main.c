@@ -7,7 +7,7 @@
 #include "workout.h"
 #include "reports.h"
 
-
+/* Submenu: Member Management */
 static void memberManagementMenu(GymSystem *sys) {
     while (1) {
         clearScreen();
@@ -39,7 +39,7 @@ static void memberManagementMenu(GymSystem *sys) {
     }
 }
 
-
+/* Submenu: Memberships & Payments */
 static void membershipPlansMenu(GymSystem *sys) {
     while (1) {
         clearScreen();
@@ -73,7 +73,7 @@ static void membershipPlansMenu(GymSystem *sys) {
     }
 }
 
-
+/* Submenu: Workout Tracker (Admin access) */
 static void workoutTrackerMenu(GymSystem *sys) {
     while (1) {
         clearScreen();
@@ -84,11 +84,12 @@ static void workoutTrackerMenu(GymSystem *sys) {
         printf(" 2. View Workout History (All or Filtered)\n");
         printf(" 3. View Personal Bests (PRs)\n");
         printf(" 4. Delete an Erroneous Workout Log\n");
-        printf(" 5. Back to Admin Menu\n");
+        printf(" 5. Training Volume & Workload Report\n");
+        printf(" 6. Back to Admin Menu\n");
         printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getMenuChoice("Select Option: ", 1, 5);
+        int choice = getMenuChoice("Select Option: ", 1, 6);
         if (choice == -1) return;
         if (choice == -2) { navigationRequest = 2; return; }
         switch (choice) {
@@ -96,14 +97,15 @@ static void workoutTrackerMenu(GymSystem *sys) {
             case 2: viewWorkoutHistoryUI(sys, 0); break;
             case 3: viewPersonalBestsUI(sys, 0); break;
             case 4: deleteWorkoutLogUI(sys); break;
-            case 5: return;
+            case 5: viewTrainingVolumeReportUI(sys, 0); break;
+            case 6: return;
         }
         if (navigationRequest == 2) return;
         if (navigationRequest == 1) navigationRequest = 0;
     }
 }
 
-
+/* Submenu: Member Self-Service Portal */
 static void memberPortalMenu(GymSystem *sys) {
     clearScreen();
     printf("==================================================\n");
@@ -118,7 +120,7 @@ static void memberPortalMenu(GymSystem *sys) {
         return;
     }
 
-
+    /* Verify phone for privacy */
     char phoneConfirm[32];
     getStringInput("Confirm registered phone number: ", phoneConfirm, sizeof(phoneConfirm), false);
     if (strcmp(phoneConfirm, m->phone) != 0) {
@@ -170,7 +172,7 @@ static void memberPortalMenu(GymSystem *sys) {
     }
 }
 
-
+/* Admin Dashboard Menu */
 static void adminDashboard(GymSystem *sys) {
     while (1) {
         clearScreen();
@@ -184,10 +186,11 @@ static void adminDashboard(GymSystem *sys) {
         printf(" 5. Create Data Backup\n");
         printf(" 6. Change Admin Password\n");
         printf(" 7. Logout to Main Menu\n");
+        printf(" 8. Restore Data Backup\n");
         printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getMenuChoice("Select Option: ", 1, 7);
+        int choice = getMenuChoice("Select Option: ", 1, 8);
         if (choice == -1 || choice == -2) return;
         switch (choice) {
             case 1: memberManagementMenu(sys); break;
@@ -206,23 +209,38 @@ static void adminDashboard(GymSystem *sys) {
                 break;
             case 7:
                 return;
+            case 8:
+                clearScreen();
+                printf("WARNING: This replaces current members, workouts, and payments with the saved backup.\n");
+                if (getIntInput("Enter 1 to confirm restore, 0 to cancel: ", 0, 1) == 1) {
+                    if (restoreDataBackup(sys)) printf("[+] Backup restore completed.\n");
+                    else printf("[-] Restore failed. Current data was preserved or recovery will run at next startup.\n");
+                } else {
+                    printf("Restore cancelled.\n");
+                }
+                pauseScreen();
+                break;
         }
         if (navigationRequest == 2) { navigationRequest = 0; return; }
         if (navigationRequest == 1) navigationRequest = 0;
     }
 }
 
-
+/* Main Application Entry */
 int main(void) {
-    GymSystem systemState;
-    memset(&systemState, 0, sizeof(GymSystem));
+    static GymSystem systemState;
+    memset(&systemState, 0, sizeof(systemState));
 
     initFileStorage();
-    initAdminPassword();
+    if (!initAdminPassword() && !setupAdminPassword()) {
+        fprintf(stderr, "[-] Administrator password setup failed. Application startup stopped.\n");
+        return EXIT_FAILURE;
+    }
 
-
+    /* Load persistent binary data */
     if (!loadAllData(&systemState)) {
-        printf("[!] Warning: Fresh database initialized.\n");
+        fprintf(stderr, "[-] Database files are damaged or incomplete. Startup stopped to protect existing data. Restore a backup before continuing.\n");
+        return EXIT_FAILURE;
     }
 
     while (1) {
@@ -238,7 +256,8 @@ int main(void) {
         printf(" 5. Save and Exit\n");
         printf("==================================================\n");
 
-        int choice = getIntInput("Select Option (1-5): ", 1, 5);
+        int choice = getMenuChoice("Select Option (1-5): ", 1, 5);
+        if (choice == -1 || choice == -2) break;
         if (choice == 1) {
             clearScreen();
             if (promptAdminLogin()) {
@@ -263,12 +282,18 @@ int main(void) {
             printf(" - Instant report export to text file\n");
             pauseScreen();
         } else if (choice == 4) {
-            saveAllData(&systemState);
+            if (!saveAllData(&systemState)) {
+                fprintf(stderr, "[-] One or more data files could not be saved. Please check the data folder.\n");
+                return EXIT_FAILURE;
+            }
             printf("\n[+] All gym records saved successfully.\n");
             printf("[*] You can continue using the system.\n");
             pauseScreen();
         } else if (choice == 5) {
-            saveAllData(&systemState);
+            if (!saveAllData(&systemState)) {
+                fprintf(stderr, "[-] One or more data files could not be saved. Please check the data folder.\n");
+                return EXIT_FAILURE;
+            }
             printf("\n[+] All gym records saved safely to disk.\n");
             printf("[*] Thank you for using Council of Kangs Gym Tracker! Goodbye.\n\n");
             break;
