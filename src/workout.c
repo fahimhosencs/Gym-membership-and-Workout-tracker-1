@@ -6,7 +6,7 @@
 #include <limits.h>
 #include <math.h>
 
-/* Print a single workout table row */
+ 
 void printWorkoutRow(const WorkoutLog *w) {
     if (!w) return;
     char dStr[16];
@@ -15,7 +15,7 @@ void printWorkoutRow(const WorkoutLog *w) {
            w->workoutId, dStr, w->exerciseName, w->sets, w->reps, w->weight, w->duration);
 }
 
-/* Count total workouts for member */
+ 
 int getMemberWorkoutCount(const GymSystem *sys, int memberId) {
     if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) return 0;
     int count = 0;
@@ -27,7 +27,7 @@ int getMemberWorkoutCount(const GymSystem *sys, int memberId) {
     return count;
 }
 
-/* Calculate total workout duration in minutes */
+ 
 double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
     if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) return 0.0;
     double total = 0.0;
@@ -39,8 +39,8 @@ double getMemberTotalWorkoutMinutes(const GymSystem *sys, int memberId) {
     return total;
 }
 
-/* Calculate inclusive date-range workout analytics for one member.
-   Training volume counts external load only: sets x reps x weight (kg). */
+ 
+
 bool calculateMemberWorkoutAnalytics(const GymSystem *sys, int memberId,
                                      Date startDate, Date endDate,
                                      WorkoutAnalytics *analytics) {
@@ -53,8 +53,8 @@ bool calculateMemberWorkoutAnalytics(const GymSystem *sys, int memberId,
 
     memset(analytics, 0, sizeof(*analytics));
 
-    /* One session means one unique workout date. The data model does not
-       store a visit/session ID or time of day. */
+     
+
     Date countedDates[MAX_WORKOUTS];
     int countedDateCount = 0;
 
@@ -67,7 +67,7 @@ bool calculateMemberWorkoutAnalytics(const GymSystem *sys, int memberId,
             continue;
         }
 
-        /* Match the workout logger's accepted ranges and reject NaN/Inf. */
+         
         if (workout->sets < 1 || workout->sets > 50 ||
             workout->reps < 1 || workout->reps > 500 ||
             !isfinite(workout->weight) || workout->weight < 0.0 ||
@@ -97,7 +97,7 @@ bool calculateMemberWorkoutAnalytics(const GymSystem *sys, int memberId,
     return true;
 }
 
-/* Show a member's training volume and workload for a selected date range. */
+ 
 void viewTrainingVolumeReportUI(const GymSystem *sys, int memberId) {
     if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) {
         printf("[-] Workout data is unavailable or invalid.\n");
@@ -164,7 +164,7 @@ void viewTrainingVolumeReportUI(const GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
-/* Log a daily workout session */
+ 
 void logWorkoutUI(GymSystem *sys, int memberId) {
     if (!sys || sys->workoutCount < 0 || sys->workoutCount >= MAX_WORKOUTS || sys->nextWorkoutId <= 0 ||
         sys->nextWorkoutId == INT_MAX) {
@@ -219,7 +219,7 @@ void logWorkoutUI(GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
-/* Case-insensitive string search helper */
+ 
 static bool stringMatchCaseInsensitive(const char *s1, const char *s2) {
     if (!s1 || !s2) return false;
     char b1[128], b2[128];
@@ -234,7 +234,7 @@ static bool stringMatchCaseInsensitive(const char *s1, const char *s2) {
     return (strstr(b1, b2) != NULL);
 }
 
-/* View workout logs with optional filters */
+ 
 void viewWorkoutHistoryUI(const GymSystem *sys, int memberId) {
     if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) {
         printf("[-] Workout data is unavailable or invalid.\n");
@@ -316,7 +316,7 @@ void viewWorkoutHistoryUI(const GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
-/* Portable case-insensitive equality check (avoids POSIX-only strcasecmp). */
+ 
 static bool exerciseNamesEqual(const char *a, const char *b) {
     if (!a || !b) return false;
     while (*a && *b) {
@@ -327,7 +327,7 @@ static bool exerciseNamesEqual(const char *a, const char *b) {
     return *a == '\0' && *b == '\0';
 }
 
-/* Track and display Personal Bests (PRs) */
+ 
 void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
     if (!sys || sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS) {
         printf("[-] Workout data is unavailable or invalid.\n");
@@ -350,7 +350,7 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
         return;
     }
 
-    /* Collect unique exercises and find maximum weight lifted for each */
+     
     char uniqueExercises[MAX_WORKOUTS][MAX_EXERCISE_LEN];
     double maxWeights[MAX_WORKOUTS];
     int maxReps[MAX_WORKOUTS];
@@ -412,7 +412,7 @@ void viewPersonalBestsUI(const GymSystem *sys, int memberId) {
     pauseScreen();
 }
 
-/* Delete an erroneous workout entry */
+ 
 void deleteWorkoutLogUI(GymSystem *sys) {
     if (!sys || sys->workoutCount <= 0 || sys->workoutCount > MAX_WORKOUTS) {
         printf("[-] No valid workout records are available.\n");
@@ -451,7 +451,7 @@ void deleteWorkoutLogUI(GymSystem *sys) {
         }
         sys->workoutCount--;
         if (!saveWorkouts(sys)) {
-            /* Restore the in-memory record if persistence failed. */
+             
             for (int i = sys->workoutCount; i > foundIdx; i--) {
                 sys->workouts[i] = sys->workouts[i - 1];
             }
