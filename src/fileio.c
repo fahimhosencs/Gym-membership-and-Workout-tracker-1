@@ -89,6 +89,62 @@ void initFileStorage(void) {
 }
 
 
+
+static const char *exportPlanName(PlanType plan) {
+    switch (plan) {
+        case PLAN_MONTHLY: return "Monthly";
+        case PLAN_QUARTERLY: return "Quarterly";
+        case PLAN_HALF_YEARLY: return "Half-Yearly";
+        case PLAN_YEARLY: return "Yearly";
+        default: return "Unknown";
+    }
+}
+static void writeExportDate(FILE *fp, Date date) {
+    fprintf(fp, "%02d-%02d-%04d", date.day, date.month, date.year);
+}
+bool exportAllDataToText(const GymSystem *sys) {
+    if (!sys || sys->memberCount < 0 || sys->memberCount > MAX_MEMBERS ||
+        sys->workoutCount < 0 || sys->workoutCount > MAX_WORKOUTS ||
+        sys->paymentCount < 0 || sys->paymentCount > MAX_PAYMENTS) return false;
+    initFileStorage();
+    const char *tmp = "data/data.txt.tmp";
+    FILE *fp = fopen(tmp, "w");
+    if (!fp) return false;
+    fprintf(fp, "COUNCIL OF KANGS - GYM DATABASE EXPORT\n========================================\n\n");
+    fprintf(fp, "MEMBERS (%d)\n--------------\n", sys->memberCount);
+    for (int i = 0; i < sys->memberCount; ++i) {
+        const Member *m = &sys->members[i];
+        fprintf(fp, "Member ID: %d\nName: %s\nAge: %d\nGender: %s\nPhone: %s\nAddress: %s\n",
+                m->id, m->name, m->age, m->gender, m->phone, m->address);
+        fprintf(fp, "Join Date: "); writeExportDate(fp, m->joinDate);
+        fprintf(fp, "\nMembership: %s\nExpiry Date: ", exportPlanName(m->plan));
+        writeExportDate(fp, m->expiryDate);
+        fprintf(fp, "\nLast Payment: %.2f\nPayment Date: ", m->lastPaymentAmount);
+        writeExportDate(fp, m->lastPaymentDate);
+        fprintf(fp, "\nStatus: %s\n\n", m->isActive ? "Active" : "Inactive");
+    }
+    fprintf(fp, "\nWORKOUT RECORDS (%d)\n--------------------\n", sys->workoutCount);
+    for (int i = 0; i < sys->workoutCount; ++i) {
+        const WorkoutLog *w = &sys->workouts[i];
+        fprintf(fp, "Workout ID: %d\nMember ID: %d\nExercise: %s\nSets: %d\nReps: %d\nWeight: %.2f kg\nDuration: %d minutes\nDate: ",
+                w->workoutId, w->memberId, w->exerciseName, w->sets, w->reps, w->weight, w->duration);
+        writeExportDate(fp, w->date); fprintf(fp, "\n\n");
+    }
+    fprintf(fp, "\nPAYMENT RECORDS (%d)\n---------------------\n", sys->paymentCount);
+    for (int i = 0; i < sys->paymentCount; ++i) {
+        const PaymentRecord *p = &sys->payments[i];
+        fprintf(fp, "Payment ID: %d\nMember ID: %d\nAmount: %.2f\nPlan: %s\nDate: ",
+                p->paymentId, p->memberId, p->amount, exportPlanName(p->plan));
+        writeExportDate(fp, p->date); fprintf(fp, "\nNote: %s\n\n", p->note);
+    }
+    fprintf(fp, "END OF EXPORT\n");
+    bool ok = fflush(fp) == 0;
+    if (fclose(fp) != 0) ok = false;
+    if (ok) ok = replaceFileAtomically(tmp, "data/data.txt");
+    if (!ok) remove(tmp);
+    return ok;
+}
+
 static bool validMemberRecord(const Member *member) {
     return member &&
            member->id > 0 &&
