@@ -48,7 +48,7 @@ The application follows the **Separation of Concerns (SoC)** principle, isolatin
     |         ADMIN MODULES         |   |         MEMBER PORTAL         |
     +---------------+---------------+   +---------------+---------------+
     | - Member Management (member.c)|   | - Profile & Expiry Status     |
-    | - Membership & Fees (plan.c)  |   | - Log Workout Session         |
+    | - Membership & Fees (membership.c)  |   | - Log Workout Session         |
     | - Workout Management          |   | - View Workout History        |
     | - Business Reports (reports.c)|   | - View Personal Bests (PRs)   |
     | - Backup & Password Security  |   | - Export Member Dossier       |
@@ -210,11 +210,11 @@ $$\text{DayNumber} = 365 y' + \lfloor y' / 4 \rfloor - \lfloor y' / 100 \rfloor 
 
 1. **Validated Atomic Storage:**
    Member, workout, and payment files use a versioned header containing a magic signature, format version, record size, record count, and next ID. Loaders also recognize the previous two-integer legacy header, so existing files remain readable. On the next successful save, legacy files are rewritten in the current versioned format. Updates are written to temporary files and replace the prior file only after a successful write and flush. Loaders reject unsupported versions, record-size mismatches, invalid counts, invalid records, duplicate IDs, incomplete records, and trailing data.
-2. **Member/payment transaction recovery:**
-   Registration, renewal, and manual-payment operations create pre-transaction snapshots of the member and payment files and write a recovery journal before replacing either file. If the process stops during the pair update, startup restores both snapshots before loading records. This protects these paired operations from process interruption; it is not a guarantee against every hardware or power-loss failure, and the independent workout file is not part of this transaction.
-3. **Automated Backup Engine (`createDataBackup`):**
-   Copies member, workout, and payment ledgers to their matching backup files using temporary files before replacement.
-3. **Input Sanitization:**
+2. **Coordinated transaction recovery:**
+   Registration, renewal, manual-payment, and other coordinated data-save operations use a recovery journal and pre-transaction snapshots before replacing the related data files. On startup, an interrupted transaction can be recovered from the journal. This improves consistency after an interrupted process, but it is not a guarantee against every hardware, filesystem, or power-loss failure.
+3. **Automated backup archive (`createDataBackup`):**
+   Creates a single archive at `data/database_backup.dat` containing the members, workouts, and payment ledger. The archive is written through a temporary file and validated before it is published. Restore validates the archive and its records before replacing live data.
+4. **Input sanitization:**
    Replaces unsafe `scanf("%s")` constructs with `fgets()` combined with length validation, whitespace trimming, and numeric validation (`strtol` / `strtod`).
 
 ---
@@ -234,23 +234,23 @@ The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 
 ---
 
-## 8. Test Plan (expected outcomes; not yet executed)
+## 8. Test Plan and Verification Status
 
 | Test ID | Test Description | Input Data | Expected Output | Status |
 |---|---|---|---|---|
-| TC-01 | First-run admin setup | Create and confirm a password of at least 12 characters | PBKDF2 hash saved; login accepts the password | NOT RUN |
-| TC-02 | Admin Auth Failure | `wrongpass` | Access denied, attempt count decrements | NOT RUN |
-| TC-03 | Member Registration | John Doe, 25, Male, Plan: Yearly | Member ID 1001 created, expiry set to +12 months | NOT RUN |
-| TC-04 | Leap Year Handling | Join: 2024-02-28, Plan: 1 Month | Expiry: 2024-03-28 | NOT RUN |
-| TC-05 | Expiry Status Alert | Expiry in 4 days | Marked as "Expiring Soon" | NOT RUN |
-| TC-06 | Workout Logging | Member 1001, Bench Press, 4x10, 80kg | Workout record saved under ID 5001 | NOT RUN |
-| TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | NOT RUN |
-| TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | NOT RUN |
-| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | NOT RUN |
-| TC-10 | Payment Ledger | Register a member, renew, and record a manual payment | Each transaction is retained and the report total equals their sum | NOT RUN |
-| TC-11 | Corrupt Database Guard | Truncate a data file | Startup stops without overwriting the existing files | NOT RUN |
-| TC-12 | Legacy Format Migration | Open a valid database using the previous header format, then save | Existing records load; next save writes the versioned header | NOT RUN |
-| TC-13 | Interrupted Member/Payment Transaction | Simulate interruption after one file replacement while a valid transaction journal and snapshots exist | Startup restores both pre-transaction files before loading | NOT RUN |
+| TC-01 | First-run admin setup | Create and confirm a password of at least 12 characters | PBKDF2 hash saved; login accepts the password | MANUAL TEST REQUIRED |
+| TC-02 | Admin Auth Failure | `wrongpass` | Access denied, attempt count decrements | MANUAL TEST REQUIRED |
+| TC-03 | Member Registration | John Doe, 25, Male, Plan: Yearly | Member ID assigned, expiry set to +12 months | MANUAL TEST REQUIRED |
+| TC-04 | Leap Year Handling | Join: 2024-02-28, Plan: 1 Month | Expiry: 2024-03-28 | MANUAL TEST REQUIRED |
+| TC-05 | Expiry Status Alert | Expiry in 4 days | Marked as "Expiring Soon" | MANUAL TEST REQUIRED |
+| TC-06 | Workout Logging | Registered member, Bench Press, 4x10, 80kg | Workout record saved | MANUAL TEST REQUIRED |
+| TC-07 | Personal Best Calc | Log 80kg, then 90kg, then 85kg | Personal Best outputs 90kg for Bench Press | MANUAL TEST REQUIRED |
+| TC-08 | Persistence Verification | Terminate program & relaunch | Previous members and workouts load intact | COVERED BY PERSISTENCE TEST; MANUAL UI CHECK REQUIRED |
+| TC-09 | Report File Export | Trigger summary export | `gym_summary_report.txt` written with formatted tables | MANUAL TEST REQUIRED |
+| TC-10 | Payment Ledger | Register a member, renew, and record a manual payment | Each transaction is retained and the report total equals their sum | COVERED BY PERSISTENCE TEST; MANUAL UI CHECK REQUIRED |
+| TC-11 | Corrupt Database Guard | Truncate a data file | Startup stops without overwriting the existing files | COVERED BY PERSISTENCE TEST |
+| TC-12 | Legacy Format Migration | Open a valid database using the previous header format, then save | Existing records load; next save writes the versioned header | MANUAL TEST REQUIRED |
+| TC-13 | Interrupted Member/Payment Transaction | Simulate interruption after one file replacement while a valid transaction journal and snapshots exist | Startup restores the pre-transaction files before loading | MANUAL / FAULT-INJECTION TEST REQUIRED |
 | TC-14 | Workout Analytics Date Boundaries | Select a one-day range containing one workout | Only records on the selected date are counted | AUTOMATED TEST |
 | TC-15 | Workout Analytics Member Isolation | Include another member's workout in the same period | Other member's record is excluded | AUTOMATED TEST |
 | TC-16 | Training Volume Calculation | 3 sets × 10 reps × 50 kg and 4 × 8 × 60 kg | Total weighted volume = 3,420 kg-reps | AUTOMATED TEST |
@@ -259,14 +259,14 @@ The Win32 GUI is Windows-only. POSIX builds compile the CLI target.
 | TC-19 | Unique Workout-Day Session Count | Log multiple exercises for one member on the same date | All exercise metrics are included, but the date counts as one session | AUTOMATED TEST |\n| TC-20 | Non-Finite Workout Weight | Supply NaN or infinity as a stored weight | Invalid record is skipped and report totals remain finite | AUTOMATED TEST |
 
 
-## 8. Workout and Reporting Verification
+## 9. Workout and Reporting Verification
 
 The regression test in `tests/test_persistence.c` exercises the persistence layer used by the workout and reporting modules. It verifies member/workout/payment save-load round trips, creation of a complete backup, restoration of a known snapshot, and rejection of a corrupted workout database. The test runs in an isolated temporary directory and does not touch a developer's real gym data.
 
 GitHub Actions builds the CLI on Linux, builds both CLI and Win32 GUI with MinGW on Windows, and runs the persistence regression test. A passing CI run is required before treating the changes as verified. Manual Windows GUI interaction remains a separate check.
 
 
-## 9. Date-Range Training Volume Analytics
+## 10. Date-Range Training Volume Analytics
 
 The workout module exposes `calculateMemberWorkoutAnalytics`, a reusable calculation function that validates the system pointer, member ID, date values, date ordering, and workout-count bounds before reading records. The selected date interval is inclusive. Records for other members or outside the requested dates are excluded.
 
