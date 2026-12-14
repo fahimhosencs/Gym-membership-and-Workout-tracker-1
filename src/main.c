@@ -187,10 +187,11 @@ static void adminDashboard(GymSystem *sys) {
         printf(" 6. Change Admin Password\n");
         printf(" 7. Logout to Main Menu\n");
         printf(" 8. Restore Data Backup\n");
+        printf(" 9. Export All Data to Readable TXT\n");
         printf("\n--- Navigation ---\n 0. Previous Section\n 9. Main Menu\n");
         printf("==================================================\n");
 
-        int choice = getMenuChoice("Select Option: ", 1, 8);
+        int choice = getMenuChoice("Select Option: ", 1, 9);
         if (choice == -1 || choice == -2) return;
         switch (choice) {
             case 1: memberManagementMenu(sys); break;
@@ -209,6 +210,14 @@ static void adminDashboard(GymSystem *sys) {
                 break;
             case 7:
                 return;
+            case 9:
+                clearScreen();
+                if (exportAllDataToText(sys))
+                    printf("[+] Readable database export created: data/data.txt\n");
+                else
+                    printf("[-] Data export failed. Check the data folder and file permissions.\n");
+                pauseScreen();
+                break;
             case 8:
                 clearScreen();
                 printf("WARNING: This replaces current members, workouts, and payments with the saved backup.\n");
