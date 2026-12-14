@@ -17,6 +17,7 @@ gym_summary_report.txt
 member_report_*.txt
 
 # IDE / OS temporary files
+*.lnk
 .vscode/
 *.layout
 *.depend
