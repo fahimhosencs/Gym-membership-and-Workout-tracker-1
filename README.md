@@ -242,3 +242,9 @@ gcc -Wall -Wextra -std=c99 -Iinclude tests/test_persistence.c src/fileio.c src/u
 ## Testing and Security
 
 See [the testing guide](docs/TESTING.md) for local build commands, automated test coverage, CI checks, and suggested manual verification. See [security notes](docs/SECURITY.md) for the protections currently implemented, known limitations, and safe-use guidance. This is an educational local application and should not be used to store real customer information.
+
+## Project Documentation
+
+- [User Guide](docs/USER_GUIDE.md) — administrator and member workflows, reports, and backup/restore.
+- [Architecture Overview](docs/ARCHITECTURE.md) — module responsibilities, data flow, and persistence design.
+- [Troubleshooting](docs/TROUBLESHOOTING.md) — common build, login, and data issues.
